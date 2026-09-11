@@ -40,7 +40,7 @@ export default function ClaimedChatsPage() {
       setClaimedChats(data);
     } catch (error: any) {
       console.error('Failed to load claimed chats:', error);
-      setError('Failed to load claimed chats. Please try again.');
+      setError('Failed to load claims. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -55,7 +55,7 @@ export default function ClaimedChatsPage() {
       await claimedChatsApi.deleteClaimedChat(id);
       toast({
         title: 'Success!',
-        description: 'Claimed chat deleted successfully.',
+        description: 'Claim deleted successfully.',
       });
       loadClaimedChats();
     } catch (error: any) {
@@ -190,7 +190,7 @@ export default function ClaimedChatsPage() {
   }, [loading, filteredClaimedChats.length, selectedDueDate, statusFilter]);
 
   usePageHeader({
-    title: 'Claimed Chats',
+    title: 'Claims',
     description: 'Manage and track your claimed reservations',
     actions: claimedHeaderActions,
   });
@@ -199,7 +199,7 @@ export default function ClaimedChatsPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px]">
         <Loader2 className="h-12 w-12 animate-spin text-blue-600 dark:text-blue-400 mb-4" />
-        <p className="text-gray-600 dark:text-muted-foreground">Loading claimed chats...</p>
+        <p className="text-gray-600 dark:text-muted-foreground">Loading claims...</p>
       </div>
     );
   }
@@ -399,14 +399,14 @@ export default function ClaimedChatsPage() {
               <Flag className="h-16 w-16 text-blue-600 dark:text-blue-400" />
             </div>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-foreground mb-2">
-              {statusFilter === 'all' ? 'No claimed chats yet' : `No ${statusFilter} chats`}
+              {statusFilter === 'all' ? 'No claims yet' : `No ${statusFilter} claims`}
             </h2>
             <p className="text-gray-600 dark:text-muted-foreground text-center max-w-md">
               {selectedDueDate
                 ? `No claims are due on ${formatDisplayDate(selectedDueDate)} (departure date + 13 days).`
                 : statusFilter === 'all'
                   ? 'When you claim a reservation, it will appear here for tracking and management.'
-                  : `No claimed chats with status "${statusFilter}" at the moment.`
+                  : `No claims with status "${statusFilter}" at the moment.`
               }
             </p>
           </CardContent>

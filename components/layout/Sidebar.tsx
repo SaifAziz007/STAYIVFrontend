@@ -22,6 +22,9 @@ import {
   Inbox,
   MessagesSquare,
   Bot,
+  Calculator,
+  SprayCan,
+  TrendingUp,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
@@ -37,6 +40,9 @@ type MenuItem = {
   // (e.g. Team Chat — an internal communication tool everyone should have).
   screen?: AppScreenKey;
   adminOnly?: boolean;
+  // Placeholder for a module that is not built yet: shown to everyone,
+  // rendered as a non-clickable row with a "Soon" badge.
+  comingSoon?: boolean;
 };
 
 const menuItems: MenuItem[] = [
@@ -49,13 +55,16 @@ const menuItems: MenuItem[] = [
   { name: 'Team Chat', href: '/team-chat', icon: MessagesSquare },
   { name: 'Ask AI', href: '/ai-assistant', icon: Bot },
   { name: 'Cleaning', href: '/cleaning', icon: Sparkles, screen: 'CLEANING' },
-  { name: 'Claimed Chats', href: '/claimed-chats', icon: Flag, screen: 'CLAIMED_CHATS' },
+  { name: 'Claims', href: '/claimed-chats', icon: Flag, screen: 'CLAIMED_CHATS' },
   { name: 'Review/Removal', href: '/review-removal', icon: AlertTriangle, screen: 'REVIEW_REMOVAL' },
   { name: 'Lost & Found', href: '/lost-found', icon: Package, screen: 'LOST_FOUND' },
   { name: 'Open Issues', href: '/issues', icon: FileText, screen: 'ISSUES' },
   { name: 'Pending Payments', href: '/pending-payments', icon: DollarSign, screen: 'PENDING_PAYMENTS' },
   { name: 'Form Collection', href: '/form-collection', icon: Upload, screen: 'FORM_COLLECTION' },
   { name: 'AI Chat', href: '/ai-chat', icon: MessageSquare, screen: 'AI_KNOWLEDGE_BASE' },
+  { name: 'Accounting Module', href: '/accounting', icon: Calculator, comingSoon: true },
+  { name: 'Cleaner Module', href: '/cleaner', icon: SprayCan, comingSoon: true },
+  { name: 'Upsell', href: '/upsell', icon: TrendingUp, comingSoon: true },
   { name: 'Settings', href: '/settings', icon: Settings, screen: 'HOSPITABLE_INTEGRATION' },
   { name: 'Team', href: '/settings/team', icon: Users, screen: 'USER_MANAGEMENT', adminOnly: true },
 ];
@@ -80,6 +89,9 @@ export default function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
       return [];
     }
     return menuItems.filter((item) => {
+      if (item.comingSoon) {
+        return true;
+      }
       if (item.adminOnly && user.role !== 'ADMIN') {
         return false;
       }
@@ -132,7 +144,33 @@ export default function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
         {visible.map((item) => {
           const Icon = item.icon;
           const isActive =
-            pathname === item.href || pathname?.startsWith(item.href + '/');
+            !item.comingSoon &&
+            (pathname === item.href || pathname?.startsWith(item.href + '/'));
+
+          if (item.comingSoon) {
+            return (
+              <div
+                key={item.href}
+                title={collapsed ? `${item.name} (coming soon)` : undefined}
+                aria-disabled="true"
+                className={cn(
+                  'flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium select-none cursor-default',
+                  'text-gray-400 dark:text-muted-foreground/60',
+                  collapsed && 'justify-center px-0',
+                )}
+              >
+                <Icon className="h-5 w-5 shrink-0 text-gray-400 dark:text-muted-foreground/60" />
+                {!collapsed && (
+                  <>
+                    <span className="truncate">{item.name}</span>
+                    <span className="ml-auto shrink-0 rounded-full border border-gray-200 dark:border-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-muted-foreground/70">
+                      Soon
+                    </span>
+                  </>
+                )}
+              </div>
+            );
+          }
 
           return (
             <Link

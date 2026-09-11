@@ -61,7 +61,7 @@ const MODULES: ModuleTile[] = [
     cardBorder: 'border-emerald-100/90 dark:border-emerald-900/45',
   },
   {
-    title: 'Claimed Chats',
+    title: 'Claims',
     description: 'Conversations claimed by your team',
     href: '/claimed-chats',
     screen: 'CLAIMED_CHATS',
