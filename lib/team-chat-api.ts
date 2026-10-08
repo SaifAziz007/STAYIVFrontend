@@ -97,6 +97,21 @@ export const teamChatApi = {
     return data;
   },
 
+  /**
+   * Delete a conversation. A group goes for everyone (admins only); a direct
+   * message is just hidden for you, and comes back if a new message arrives.
+   */
+  async deleteConversation(id: string) {
+    const { data } = await apiClient.delete(`/team-chat/conversations/${id}`);
+    return data as { deleted: boolean; scope: 'self' | 'everyone' };
+  },
+
+  /** Leave a group you are a member of. */
+  async leaveConversation(id: string) {
+    const { data } = await apiClient.post(`/team-chat/conversations/${id}/leave`);
+    return data as { left: boolean; deleted: boolean };
+  },
+
   // --- group administration ---
 
   async renameGroup(id: string, name: string) {

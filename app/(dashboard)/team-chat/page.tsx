@@ -25,6 +25,8 @@ import {
   Settings,
   X,
   AtSign,
+  Trash2,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { authApi, type User } from '@/lib/auth';
@@ -73,6 +75,55 @@ function formatTime(iso: string) {
   return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
+type DeleteAction = {
+  /** 'leave' removes just you; 'self' hides a DM; 'everyone' deletes the group. */
+  mode: 'leave' | 'self' | 'everyone';
+  label: string;
+  title: string;
+  description: string;
+  confirmLabel: string;
+};
+
+/**
+ * A group is deleted for everyone, so only its admins may do that — other
+ * members leave instead. A direct message is only ever hidden for you.
+ */
+function deleteActionFor(conversation: TeamConversation): DeleteAction {
+  if (!conversation.isGroup) {
+    return {
+      mode: 'self',
+      label: 'Delete chat',
+      title: 'Delete this chat?',
+      description:
+        'It will be removed from your list only — the other person keeps their copy, ' +
+        'and the chat comes back if they send you a new message.',
+      confirmLabel: 'Delete chat',
+    };
+  }
+
+  if (conversation.myRole === 'admin') {
+    return {
+      mode: 'everyone',
+      label: 'Delete group',
+      title: 'Delete this group for everyone?',
+      description:
+        'Every member loses the conversation, including its messages and shared files. ' +
+        'This cannot be undone.',
+      confirmLabel: 'Delete for everyone',
+    };
+  }
+
+  return {
+    mode: 'leave',
+    label: 'Leave group',
+    title: 'Leave this group?',
+    description:
+      'You will stop receiving its messages and it disappears from your list. ' +
+      'An admin can add you back later.',
+    confirmLabel: 'Leave group',
+  };
+}
+
 function previewOf(message: TeamMessage) {
   if (message.body?.trim()) return message.body;
   return message.attachments.length > 0 ? 'Sent an attachment' : '';
@@ -98,6 +149,8 @@ function TeamChatPageContent() {
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [groupName, setGroupName] = useState('');
   const [creatingChat, setCreatingChat] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<TeamConversation | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const isGroupSelection = selectedMemberIds.length > 1;
 
@@ -166,6 +219,16 @@ function TeamChatPageContent() {
     [loadConversations],
   );
 
+  const dropConversation = useCallback((conversationId: string) => {
+    setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+    if (selectedIdRef.current === conversationId) {
+      setSelectedId(null);
+      setMessages([]);
+      setPendingFiles([]);
+      setAssistantThinking(false);
+    }
+  }, []);
+
   const handleAssistantThinking = useCallback((conversationId: string, thinking: boolean) => {
     if (conversationId === selectedIdRef.current) setAssistantThinking(thinking);
   }, []);
@@ -175,6 +238,7 @@ function TeamChatPageContent() {
     onConversationUpdate: handleConversationUpdate,
     onConversationChanged: handleConversationChanged,
     onAssistantThinking: handleAssistantThinking,
+    onConversationDeleted: dropConversation,
   });
 
   const selectedConversation = useMemo(
@@ -302,6 +366,37 @@ function TeamChatPageContent() {
     }
   }, [draft, pendingFiles, selectedId, sending, toast]);
 
+  const confirmDelete = useCallback(async () => {
+    if (!pendingDelete) return;
+    const action = deleteActionFor(pendingDelete);
+
+    setDeleting(true);
+    try {
+      if (action.mode === 'leave') {
+        await teamChatApi.leaveConversation(pendingDelete.id);
+      } else {
+        await teamChatApi.deleteConversation(pendingDelete.id);
+      }
+      dropConversation(pendingDelete.id);
+      setPendingDelete(null);
+      toast({
+        title:
+          action.mode === 'leave'
+            ? 'You left the group'
+            : action.mode === 'everyone'
+              ? 'Group deleted'
+              : 'Chat deleted',
+      });
+    } catch (error: any) {
+      toast({
+        title: error?.response?.data?.message || 'Could not delete the conversation',
+        variant: 'destructive',
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }, [pendingDelete, dropConversation, toast]);
+
   const openNewChat = useCallback(async () => {
     setNewChatOpen(true);
     setSelectedMemberIds([]);
@@ -367,9 +462,10 @@ function TeamChatPageContent() {
               conversations.map((conversation) => {
                 const label = conversationLabel(conversation, user?.id || '');
                 const active = conversation.id === selectedId;
+                const removal = deleteActionFor(conversation);
                 return (
+                  <div key={conversation.id} className="relative group">
                   <button
-                    key={conversation.id}
                     onClick={() => void openConversation(conversation.id)}
                     className={cn(
                       'w-full text-left px-4 py-3 flex items-start gap-3 border-b border-gray-100 dark:border-border/60 hover:bg-gray-50 dark:hover:bg-muted/40 transition-colors',
@@ -418,6 +514,20 @@ function TeamChatPageContent() {
                       </div>
                     </div>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDelete(conversation)}
+                    title={removal.label}
+                    aria-label={`${removal.label}: ${label}`}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md bg-gray-100 dark:bg-muted text-gray-500 dark:text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-red-600 dark:hover:text-red-400 transition-opacity"
+                  >
+                    {removal.mode === 'leave' ? (
+                      <LogOut className="h-3.5 w-3.5" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  </div>
                 );
               })
             )}
@@ -626,6 +736,48 @@ function TeamChatPageContent() {
           onUpdated={() => void loadConversations()}
         />
       )}
+
+      <Dialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setPendingDelete(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          {pendingDelete && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{deleteActionFor(pendingDelete).title}</DialogTitle>
+              </DialogHeader>
+
+              <p className="text-sm text-gray-600 dark:text-muted-foreground">
+                {deleteActionFor(pendingDelete).description}
+              </p>
+              <p className="text-sm font-medium text-gray-900 dark:text-foreground">
+                {conversationLabel(pendingDelete, user?.id || '')}
+              </p>
+
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  disabled={deleting}
+                  onClick={() => setPendingDelete(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={deleting}
+                  onClick={() => void confirmDelete()}
+                >
+                  {deleting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                  {deleteActionFor(pendingDelete).confirmLabel}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={newChatOpen} onOpenChange={setNewChatOpen}>
         <DialogContent>

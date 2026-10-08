@@ -15,6 +15,8 @@ interface UseTeamChatOptions {
   onConversationChanged?: (conversationId: string) => void;
   /** @stayiv is working on an answer in this conversation. */
   onAssistantThinking?: (conversationId: string, thinking: boolean) => void;
+  /** The conversation was deleted for everyone. */
+  onConversationDeleted?: (conversationId: string) => void;
 }
 
 /**
@@ -27,6 +29,7 @@ export function useTeamChat({
   onConversationUpdate,
   onConversationChanged,
   onAssistantThinking,
+  onConversationDeleted,
 }: UseTeamChatOptions) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -34,12 +37,14 @@ export function useTeamChat({
   const onConversationUpdateRef = useRef(onConversationUpdate);
   const onConversationChangedRef = useRef(onConversationChanged);
   const onAssistantThinkingRef = useRef(onAssistantThinking);
+  const onConversationDeletedRef = useRef(onConversationDeleted);
 
   useEffect(() => {
     onConversationUpdateRef.current = onConversationUpdate;
     onConversationChangedRef.current = onConversationChanged;
     onAssistantThinkingRef.current = onAssistantThinking;
-  }, [onConversationUpdate, onConversationChanged, onAssistantThinking]);
+    onConversationDeletedRef.current = onConversationDeleted;
+  }, [onConversationUpdate, onConversationChanged, onAssistantThinking, onConversationDeleted]);
 
   useEffect(() => {
     if (!userId) return;
@@ -69,6 +74,10 @@ export function useTeamChat({
 
     newSocket.on('team-conversation-changed', ({ conversationId }: { conversationId: string }) => {
       onConversationChangedRef.current?.(conversationId);
+    });
+
+    newSocket.on('team-conversation-deleted', ({ conversationId }: { conversationId: string }) => {
+      onConversationDeletedRef.current?.(conversationId);
     });
 
     newSocket.on(
