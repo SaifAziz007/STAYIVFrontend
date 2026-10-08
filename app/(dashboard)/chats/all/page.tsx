@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,9 +28,20 @@ import { getMoodConfig } from '@/lib/chat-mood-config';
 import { resolvePropertyNameFromReservation } from '@/lib/reservation-property-display';
 import { useConversationSync } from '@/hooks/useConversationSync';
 import { SyncProgress } from '@/components/chats/sync-progress';
+import FilterToolbar from '@/components/chats/filter-toolbar';
+import FilterDrawer from '@/components/chats/filter-drawer';
+import ActiveFilterChips from '@/components/chats/active-filter-chips';
+import {
+  type ChatFilters,
+  EMPTY_FILTERS,
+  filtersFromSearchParams,
+  filtersToSearchParams,
+  hasActiveFilters,
+} from '@/lib/chat-filters';
+import type { ChatFilterOptions } from '@/lib/conversations-api';
 
 
-export default function AllChatsPage() {
+function AllChatsPageContent() {
   const router = useRouter();
   const [viewer, setViewer] = useState<User | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -46,47 +57,13 @@ export default function AllChatsPage() {
   const [issuesReservationIds, setIssuesReservationIds] = useState<string[]>([]);
   const [paymentReservationIds, setPaymentReservationIds] = useState<string[]>([]);
   const [formCollectionReservationIds, setFormCollectionReservationIds] = useState<string[]>([]);
-  const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
-  const [showEarlyCheckin, setShowEarlyCheckin] = useState(false);  // Add this
-  const [showLateCheckout, setShowLateCheckout] = useState(false);  // Add this
+  const [filters, setFilters] = useState<ChatFilters>(EMPTY_FILTERS);
+  const [filterOptions, setFilterOptions] = useState<ChatFilterOptions | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [moodStats, setMoodStats] = useState<MoodStats | null>(null);
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
   const PAGE_SIZE = 20;
-
-  // Debounce the search box so we don't hit the server on every keystroke.
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
-    return () => clearTimeout(t);
-  }, [search]);
-
-  // Mood chips grouped by display label (backend returns raw mood strings).
-  const moodLabelStats = useMemo(() => {
-    const map = new Map<
-      string,
-      { label: string; count: number; rawMoods: string[] }
-    >();
-    for (const { mood, count } of moodStats?.moods ?? []) {
-      const config = getMoodConfig(mood);
-      if (!config) continue;
-      const entry = map.get(config.label) ?? { label: config.label, count: 0, rawMoods: [] };
-      entry.count += count;
-      entry.rawMoods.push(mood);
-      map.set(config.label, entry);
-    }
-    return Array.from(map.values()).sort((a, b) => b.count - a.count);
-  }, [moodStats]);
-
-  // Raw mood strings for the currently selected mood labels (sent to the server).
-  const selectedRawMoods = useMemo(
-    () =>
-      moodLabelStats
-        .filter((m) => selectedMoods.includes(m.label))
-        .flatMap((m) => m.rawMoods),
-    [moodLabelStats, selectedMoods],
-  );
 
   const loadMoodStats = useCallback(async () => {
     try {
@@ -100,13 +77,47 @@ export default function AllChatsPage() {
     setViewer(authApi.getUser());
   }, []);
 
+  // The URL is the source of truth, so a filtered view survives a refresh,
+  // can be shared, and works with browser back/forward.
+  const searchParams = useSearchParams();
+  const appliedParams = searchParams.toString();
+
+  useEffect(() => {
+    setFilters(filtersFromSearchParams(new URLSearchParams(appliedParams)));
+  }, [appliedParams]);
+
+  const applyFilters = useCallback(
+    (next: ChatFilters) => {
+      // Any filter change invalidates the current page, so go back to the
+      // first one in the same render rather than in a later effect.
+      setCurrentPage(1);
+      const params = filtersToSearchParams(next);
+      const query = params.toString();
+      router.replace(query ? `/chats/all?${query}` : '/chats/all', { scroll: false });
+    },
+    [router],
+  );
+
+  // Filter options come from the tenant's own data, loaded once.
+  useEffect(() => {
+    conversationsApi
+      .getFilterOptions()
+      .then(setFilterOptions)
+      .catch((err) => console.error('Failed to load filter options:', err));
+  }, []);
+
   // Load mood/tab stats once on mount (and re-load after a sync completes).
   useEffect(() => {
     void loadMoodStats();
   }, [loadMoodStats]);
 
   // (Re)load the current page whenever the tab, filters or page change.
+  // Requests are sequenced: a slow earlier response must not overwrite the
+  // results of a newer one, which is what made search feel erratic.
+  const requestSeq = useRef(0);
+
   const loadConversations = useCallback(async () => {
+    const seq = ++requestSeq.current;
     try {
       setLoading(true);
       setError(null);
@@ -118,30 +129,35 @@ export default function AllChatsPage() {
             ? 'inquiry'
             : undefined;
 
-      const res = await conversationsApi.getConversations(currentPage, PAGE_SIZE, type, {
-        moods: selectedRawMoods.length ? selectedRawMoods : undefined,
-        earlyCheckin: showEarlyCheckin,
-        lateCheckout: showLateCheckout,
-        search: debouncedSearch || undefined,
-      });
+      const res = await conversationsApi.getConversations(currentPage, PAGE_SIZE, type, filters);
+      if (seq !== requestSeq.current) return;
+
       setConversations(res.data);
       setTotal(res.pagination.total ?? res.data.length);
     } catch (error: any) {
+      if (seq !== requestSeq.current) return;
       console.error('Failed to load conversations:', error);
       setError('Failed to load conversations. Please try again.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, [activeTab, currentPage, selectedRawMoods, showEarlyCheckin, showLateCheckout, debouncedSearch]);
+  }, [activeTab, currentPage, filters]);
 
   useEffect(() => {
     void loadConversations();
   }, [loadConversations]);
 
-  // Reset to the first page whenever the tab or filters change.
+  // Switching tab also invalidates the page position.
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeTab, selectedMoods, showEarlyCheckin, showLateCheckout, debouncedSearch]);
+  }, [activeTab]);
+
+  // A narrower filter can leave us past the last page — step back instead of
+  // showing an empty list.
+  useEffect(() => {
+    const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (currentPage > lastPage) setCurrentPage(lastPage);
+  }, [total, currentPage]);
 
   // Load the reservation-action id lists once (used to badge action buttons).
   const loadActionIds = useCallback(async () => {
@@ -676,206 +692,24 @@ export default function AllChatsPage() {
 
       <SyncProgress job={syncJob} counts={syncCounts} syncing={syncing} />
 
-      <div className="flex gap-6">
-        {/* Enhanced Filter Sidebar */}
-        <div className="w-72 flex-shrink-0">
-          <Card className="sticky top-6 shadow-sm border-gray-200 dark:border-border">
-            <CardHeader className="pb-4 border-b border-gray-200 dark:border-border bg-white dark:bg-card">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <svg className="h-5 w-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                  </svg>
-                  <CardTitle className="text-lg font-bold text-gray-900 dark:text-foreground">Filters</CardTitle>
-                </div>
-                {(selectedMoods.length > 0 || showEarlyCheckin || showLateCheckout) && (
-                  <button
-                    onClick={() => {
-                      setSelectedMoods([]);
-                      setShowEarlyCheckin(false);
-                      setShowLateCheckout(false);
-                    }}
-                    className="text-xs text-blue-600 hover:text-blue-700 font-medium"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-              <CardDescription className="text-xs text-gray-500 dark:text-neutral-400 mt-1">
-                {selectedMoods.length === 0 && !showEarlyCheckin && !showLateCheckout
-                  ? 'No filters applied'
-                  : `${selectedMoods.length + (showEarlyCheckin ? 1 : 0) + (showLateCheckout ? 1 : 0)} active filter${(selectedMoods.length + (showEarlyCheckin ? 1 : 0) + (showLateCheckout ? 1 : 0)) > 1 ? 's' : ''}`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              {/* Special Requests Section */}
-              <div className="border-b border-gray-100 dark:border-border">
-                <div className="px-4 py-3 bg-white dark:bg-card">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-neutral-400">Special Requests</h3>
-                </div>
-                <div className="p-3 space-y-2">
-                  {/* Early Check-in Filter */}
-                  <div
-                    className={cn(
-                      "flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer transition-all",
-                      showEarlyCheckin
-                        ? "bg-orange-50 border border-orange-200 shadow-sm dark:bg-orange-950/40 dark:border-orange-800/70 dark:shadow-none"
-                        : "hover:bg-gray-50 dark:hover:bg-muted/50 border border-transparent"
-                    )}
-                    onClick={() => setShowEarlyCheckin(!showEarlyCheckin)}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className={cn(
-                        "w-8 h-8 rounded-lg flex items-center justify-center",
-                        showEarlyCheckin ? "bg-orange-100 dark:bg-orange-900/40" : "bg-gray-100 dark:bg-muted"
-                      )}>
-                        <span className="text-base">⏰</span>
-                      </div>
-                      <span className={cn(
-                        "text-sm font-medium",
-                        showEarlyCheckin ? "text-orange-900 dark:text-orange-300" : "text-gray-700 dark:text-neutral-300"
-                      )}>Early Check-in</span>
-                    </div>
-                    <Badge
-                      className={cn(
-                        "text-xs font-semibold min-w-[24px] h-6 flex items-center justify-center",
-                        showEarlyCheckin
-                          ? "bg-orange-200 dark:bg-orange-900/60 text-orange-900 dark:text-orange-300 border-0"
-                          : "bg-gray-200 dark:bg-secondary text-gray-600 dark:text-neutral-300 border-0"
-                      )}
-                    >
-                      {moodStats?.earlyCheckin ?? 0}
-                    </Badge>
-                  </div>
-
-                  {/* Late Check-out Filter */}
-                  <div
-                    className={cn(
-                      "flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer transition-all",
-                      showLateCheckout
-                        ? "bg-blue-50 border border-blue-200 shadow-sm dark:bg-blue-950/45 dark:border-blue-800/70 dark:shadow-none"
-                        : "hover:bg-gray-50 dark:hover:bg-muted/50 border border-transparent"
-                    )}
-                    onClick={() => setShowLateCheckout(!showLateCheckout)}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className={cn(
-                        "w-8 h-8 rounded-lg flex items-center justify-center",
-                        showLateCheckout ? "bg-blue-100 dark:bg-blue-900/40" : "bg-gray-100 dark:bg-muted"
-                      )}>
-                        <span className="text-base">🕐</span>
-                      </div>
-                      <span className={cn(
-                        "text-sm font-medium",
-                        showLateCheckout ? "text-blue-900 dark:text-blue-300" : "text-gray-700 dark:text-neutral-300"
-                      )}>Late Check-out</span>
-                    </div>
-                    <Badge
-                      className={cn(
-                        "text-xs font-semibold min-w-[24px] h-6 flex items-center justify-center",
-                        showLateCheckout
-                          ? "bg-blue-200 dark:bg-blue-900/60 text-blue-900 dark:text-blue-300 border-0"
-                          : "bg-gray-200 dark:bg-secondary text-gray-600 dark:text-neutral-300 border-0"
-                      )}
-                    >
-                      {moodStats?.lateCheckout ?? 0}
-                    </Badge>
-                  </div>
-                </div>
-              </div>
-
-              {/* Mood Filter Section */}
-              <div>
-                <div className="px-4 py-3 bg-white dark:bg-card">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-neutral-400">Filter by Mood</h3>
-                </div>
-                <div className="p-3 space-y-2 max-h-[400px] overflow-y-auto">
-                  {moodLabelStats.map(({ label: mood, count, rawMoods }) => {
-                    const isSelected = selectedMoods.includes(mood);
-                    const moodConfig = getMoodConfig(rawMoods[0]);
-
-                    return (
-                      <div
-                        key={mood}
-                        className={cn(
-                          "flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer transition-all",
-                          isSelected
-                            ? "bg-blue-50 border border-blue-200 shadow-sm dark:bg-blue-950/45 dark:border-blue-800/70 dark:shadow-none"
-                            : "hover:bg-gray-50 dark:hover:bg-muted/50 border border-transparent"
-                        )}
-                        onClick={() => {
-                          if (isSelected) {
-                            setSelectedMoods(prev => prev.filter(m => m !== mood));
-                          } else {
-                            setSelectedMoods(prev => [...prev, mood]);
-                          }
-                        }}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <div className={cn(
-                            "w-8 h-8 rounded-lg flex items-center justify-center",
-                            isSelected ? moodConfig?.className : "bg-gray-100 dark:bg-muted"
-                          )}>
-                            <span className="text-base">{moodConfig?.icon || '💭'}</span>
-                          </div>
-                          <span className={cn(
-                            "text-sm font-medium",
-                            isSelected ? "text-blue-900 dark:text-blue-300" : "text-gray-700 dark:text-neutral-300"
-                          )}>{mood}</span>
-                        </div>
-                        <Badge
-                          className={cn(
-                            "text-xs font-semibold min-w-[24px] h-6 flex items-center justify-center",
-                            isSelected
-                              ? "bg-blue-200 dark:bg-blue-900/60 text-blue-900 dark:text-blue-300 border-0"
-                              : "bg-gray-200 dark:bg-secondary text-gray-600 dark:text-neutral-300 border-0"
-                          )}
-                        >
-                          {count}
-                        </Badge>
-                      </div>
-                    );
-                  })}
-
-                  {moodLabelStats.length === 0 && (
-                    <div className="text-center py-8">
-                      <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-muted flex items-center justify-center mx-auto mb-3">
-                        <svg className="h-6 w-6 text-gray-400 dark:text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-                        </svg>
-                      </div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-foreground mb-1">No mood data available</p>
-                      <p className="text-xs text-gray-500 dark:text-neutral-400">
-                        Sync conversations to see mood analysis
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Conversations List */}
-        <div className="flex-1 min-w-0">
-          {/* Search bar */}
-          <div className="relative mb-4">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-neutral-500" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by guest name, email or property…"
-              className="pl-9 pr-9"
+      <div>
+        <div>
+          <div className="space-y-3 mb-4">
+            <FilterToolbar
+              filters={filters}
+              options={filterOptions}
+              onChange={applyFilters}
+              onOpenPanel={() => setPanelOpen(true)}
             />
-            {search && (
-              <button
-                onClick={() => setSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-neutral-300"
-                aria-label="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+            <ActiveFilterChips
+              filters={filters}
+              options={filterOptions}
+              onChange={applyFilters}
+            />
+            <p className="text-sm text-gray-600 dark:text-muted-foreground">
+              {total} {total === 1 ? 'conversation' : 'conversations'}
+              {hasActiveFilters(filters) ? ' matching your filters' : ''}
+            </p>
           </div>
 
           <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as any)}>
@@ -901,8 +735,15 @@ export default function AllChatsPage() {
                         No conversations found
                       </h3>
                       <p className="text-gray-600 dark:text-neutral-400 mb-4">
-                        No conversations available. Try syncing from Hospitable.
+                        {hasActiveFilters(filters)
+                          ? 'Try removing or changing your filters.'
+                          : 'No conversations available. Try syncing from Hospitable.'}
                       </p>
+                      {hasActiveFilters(filters) && (
+                        <Button variant="outline" onClick={() => applyFilters(EMPTY_FILTERS)}>
+                          Clear filters
+                        </Button>
+                      )}
                     </CardContent>
                   </Card>
                 ) : (
@@ -923,9 +764,16 @@ export default function AllChatsPage() {
                       <h3 className="text-lg font-medium text-gray-900 dark:text-foreground mb-2">
                         No reservations found
                       </h3>
-                      <p className="text-gray-600">
-                        No reservations available.
+                      <p className="text-gray-600 dark:text-neutral-400 mb-4">
+                        {hasActiveFilters(filters)
+                          ? 'Try removing or changing your filters.'
+                          : 'No reservations available.'}
                       </p>
+                      {hasActiveFilters(filters) && (
+                        <Button variant="outline" onClick={() => applyFilters(EMPTY_FILTERS)}>
+                          Clear filters
+                        </Button>
+                      )}
                     </CardContent>
                   </Card>
                 ) : (
@@ -1008,6 +856,30 @@ export default function AllChatsPage() {
           reservationData={getReservationData(selectedConversation)}
         />
       )}
+      <FilterDrawer
+        open={panelOpen}
+        onOpenChange={setPanelOpen}
+        filters={filters}
+        options={filterOptions}
+        onApply={applyFilters}
+      />
     </div>
+  );
+}
+/**
+ * Filters live in the URL via useSearchParams, which needs a Suspense
+ * boundary for the route to be prerendered.
+ */
+export default function AllChatsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container mx-auto p-6 flex items-center justify-center min-h-[400px]">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        </div>
+      }
+    >
+      <AllChatsPageContent />
+    </Suspense>
   );
 }

@@ -109,6 +109,10 @@ export default function ConversationDetailPage() {
       setConversation({ ...details.data.conversation, type: details.data.type });
       setMessages(details.data.messages);
       void loadReservationIds();
+      // Opening the chat clears its unread marker for the whole team.
+      void conversationsApi
+        .markConversationRead(conversationId)
+        .catch((err) => console.error('Failed to mark conversation read:', err));
     } catch (err) {
       console.error('Error loading conversation:', err);
       setError('Failed to load conversation');

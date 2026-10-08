@@ -1,4 +1,12 @@
 import apiClient from './api-client';
+import { filtersToSearchParams, type ChatFilters } from './chat-filters';
+
+export interface ChatFilterOptions {
+  listings: { id: string; name: string; count: number }[];
+  reservationStatuses: { value: string; count: number }[];
+  channels: { value: string; count: number }[];
+  teamMembers: { id: string; name: string; email: string }[];
+}
 
 // Types for the new database-driven conversations
 export interface ConversationGuest {
@@ -103,12 +111,8 @@ export interface MessagesResponse {
   data: ConversationMessage[];
 }
 
-export interface ConversationFilters {
-  moods?: string[]; // raw stored mood strings
-  earlyCheckin?: boolean;
-  lateCheckout?: boolean;
-  search?: string;
-}
+/** The full chat filter surface lives in lib/chat-filters.ts. */
+export type ConversationFilters = Partial<ChatFilters>;
 
 export interface MoodStats {
   moods: { mood: string; count: number }[];
@@ -213,15 +217,37 @@ async getReservationsByCheckout(date: string): Promise<ReservationConversation[]
     type?: 'reservation' | 'inquiry',
     filters?: ConversationFilters,
   ): Promise<ConversationsResponse> {
-    const params: any = { page, limit };
+    const params: Record<string, string> = {
+      page: String(page),
+      limit: String(limit),
+    };
     if (type) params.type = type;
-    if (filters?.moods && filters.moods.length > 0) params.moods = filters.moods.join(',');
-    if (filters?.earlyCheckin) params.earlyCheckin = 'true';
-    if (filters?.lateCheckout) params.lateCheckout = 'true';
-    if (filters?.search && filters.search.trim()) params.search = filters.search.trim();
+
+    if (filters) {
+      // Reuse the URL encoder so the request and the shareable link can never
+      // describe different filters.
+      filtersToSearchParams(filters as ChatFilters).forEach((value, key) => {
+        params[key] = value;
+      });
+      // Stay status and "now"-relative buckets are resolved against the
+      // viewer's clock, so the server is told what "now" means.
+      params.now = new Date().toISOString();
+    }
 
     const response = await apiClient.get('/conversations', { params });
     return response.data;
+  },
+
+  /** Listings, reservation statuses, channels and team members for the filter UI. */
+  async getFilterOptions(): Promise<ChatFilterOptions> {
+    const { data } = await apiClient.get('/conversations/filter-options');
+    return data.data;
+  },
+
+  /** Clear the unread marker (team-wide) when a conversation is opened. */
+  async markConversationRead(conversationId: string) {
+    const { data } = await apiClient.post(`/conversations/${conversationId}/read`);
+    return data;
   },
 
   /**
