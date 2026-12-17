@@ -30,6 +30,8 @@ export interface ConversationGuests {
 export interface BaseConversation {
   id: string;
   userId: string;
+  /** 'hospitable' | 'guesty' | 'hostaway' */
+  pmsProvider?: string;
   platform: string;
   conversationLanguage?: string;
   lastMessageAt?: string;
@@ -61,7 +63,7 @@ export interface ReservationConversation extends BaseConversation {
 
 export interface InquiryConversation extends BaseConversation {
   type: 'inquiry';
-  hospitableInquiryId?: string; // Hospitable's inquiry ID used as conversation identifier
+  hospitableInquiryId?: string; // PMS inquiry key, also the conversation identifier
   inquiryDate?: string;
   arrivalDate?: string; // Date string
   departureDate?: string; // Date string
@@ -74,6 +76,7 @@ export interface ConversationMessage {
   userId: string;
   conversationId: string;
   conversationType: 'reservation' | 'inquiry';
+  pmsProvider?: string;
   platform: string;
   platformId?: string;
   contentType?: string;
@@ -166,7 +169,7 @@ export interface StartSyncResponse {
 
 export const conversationsApi = {
   /**
-   * Check if user has Hospitable properties
+   * Check if the tenant has properties from a connected PMS
    */
   async checkProperties(): Promise<any> {
     const response = await apiClient.get('/conversations/check-properties');
@@ -182,12 +185,27 @@ export const conversationsApi = {
   },
 
   /**
-   * Start a background sync of conversations from Hospitable API.
+   * Start a background sync of conversations from every connected PMS.
    * Returns immediately; poll getSyncStatus() for progress.
    */
   async syncConversations(): Promise<StartSyncResponse> {
     const response = await apiClient.post('/conversations/sync');
     return response.data;
+  },
+
+  /**
+   * Reply to the guest through the PMS that owns the conversation.
+   */
+  async sendMessage(
+    conversationId: string,
+    body: string,
+    type?: 'reservation' | 'inquiry',
+  ): Promise<ConversationMessage> {
+    const response = await apiClient.post(
+      `/conversations/${encodeURIComponent(conversationId)}/messages`,
+      { body, ...(type ? { type } : {}) },
+    );
+    return response.data.data;
   },
 
   /**
@@ -246,7 +264,7 @@ async getReservationsByCheckout(date: string): Promise<ReservationConversation[]
 
   /** Clear the unread marker (team-wide) when a conversation is opened. */
   async markConversationRead(conversationId: string) {
-    const { data } = await apiClient.post(`/conversations/${conversationId}/read`);
+    const { data } = await apiClient.post(`/conversations/${encodeURIComponent(conversationId)}/read`);
     return data;
   },
 
@@ -288,7 +306,7 @@ async getReservationsByCheckout(date: string): Promise<ReservationConversation[]
     conversationId: string,
     type: 'reservation' | 'inquiry'
   ): Promise<ConversationDetailsResponse> {
-    const response = await apiClient.get(`/conversations/${conversationId}`, {
+    const response = await apiClient.get(`/conversations/${encodeURIComponent(conversationId)}`, {
       params: { type }
     });
     return response.data;
@@ -298,7 +316,7 @@ async getReservationsByCheckout(date: string): Promise<ReservationConversation[]
    * Get messages for a specific conversation
    */
   async getConversationMessages(conversationId: string): Promise<MessagesResponse> {
-    const response = await apiClient.get(`/conversations/${conversationId}/messages`);
+    const response = await apiClient.get(`/conversations/${encodeURIComponent(conversationId)}/messages`);
     return response.data;
   },
 

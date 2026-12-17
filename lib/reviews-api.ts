@@ -50,7 +50,10 @@ export interface ReviewsResponse {
 
 export interface Property {
   id: string;
+  /** PMS listing key: Hospitable id, or guesty:/hostaway: prefixed. */
   hospitablePropertyId: string | null;
+  pmsProvider?: 'hospitable' | 'guesty' | 'hostaway';
+  pmsLabel?: string;
   name: string;
   totalReviews?: number;
   averageRating?: number;
@@ -81,7 +84,7 @@ export const reviewsApi = {
     page: number = 1,
     perPage: number = 50
   ): Promise<ReviewsResponse> {
-    const response = await apiClient.get(`/reviews/property/${hospitablePropertyId}`, {
+    const response = await apiClient.get(`/reviews/property/${encodeURIComponent(hospitablePropertyId)}`, {
       params: {
         page,
         per_page: perPage,
@@ -98,11 +101,12 @@ export const reviewsApi = {
     let currentPage = 1;
     let hasMore = true;
 
-    while (hasMore) {
+    // Page cap: some PMSs report no total, so stop on a short page or after 50.
+    while (hasMore && currentPage <= 50) {
       const response = await this.getPropertyReviews(hospitablePropertyId, currentPage, 50);
       allReviews.push(...response.data);
       
-      hasMore = response.meta.current_page < response.meta.last_page;
+      hasMore = response.data.length > 0 && response.meta.current_page < response.meta.last_page;
       currentPage++;
     }
 

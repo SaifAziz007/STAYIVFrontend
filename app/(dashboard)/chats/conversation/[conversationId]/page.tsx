@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Loader2,
   ArrowLeft,
@@ -19,12 +20,14 @@ import {
   FileText,
   DollarSign,
   Upload,
+  Send,
 } from 'lucide-react';
 import {
   conversationsApi,
   type Conversation,
   type ConversationMessage,
   type ReservationConversation,
+  type InquiryConversation,
 } from '@/lib/conversations-api';
 import { cn } from '@/lib/utils';
 import { usePageHeader } from '@/components/layout/page-header-context';
@@ -42,11 +45,14 @@ import ClaimChatModal from '@/components/claim-chat-modal';
 import IssuesModal from '@/components/issues-modal';
 import PendingPaymentModal from '@/components/pending-payment-modal';
 import FormCollectionModal from '@/components/form-collection-modal';
+import { useRealtimeConversations } from '@/hooks/useRealtimeConversations';
+import { PROVIDER_COLORS, PROVIDER_LABELS, providerOf } from '@/lib/integrations-api';
 
 export default function ConversationDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const conversationId = params.conversationId as string;
+  // Guesty / Hostaway keys contain a colon, which may arrive encoded.
+  const conversationId = decodeURIComponent(params.conversationId as string);
   const searchParams = useSearchParams();
   const bookingType = searchParams.get('type') as 'inquiry' | 'reservation';
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -126,6 +132,57 @@ export default function ConversationDetailPage() {
       void loadConversationData();
     }
   }, [conversationId, loadConversationData]);
+
+  // ─── Reply composer + live updates ───────────────────────────────────
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  /** Key the messages are stored under (reservation conversationId / inquiry key). */
+  const threadKey = useMemo(() => {
+    if (!conversation) return conversationId;
+    if (conversation.type === 'reservation') {
+      return (conversation as ReservationConversation).conversationId || conversation.id;
+    }
+    return (conversation as InquiryConversation).hospitableInquiryId || conversation.id;
+  }, [conversation, conversationId]);
+
+  const reloadMessages = useCallback(async () => {
+    try {
+      const res = await conversationsApi.getConversationMessages(threadKey);
+      setMessages(res.data);
+    } catch (err) {
+      console.error('Failed to refresh messages:', err);
+    }
+  }, [threadKey]);
+
+  useRealtimeConversations({
+    userId: viewer?.id ?? '',
+    onMessageReceived: (update) => {
+      if (update.conversationId === threadKey || update.reservationId === conversation?.id) {
+        void reloadMessages();
+      }
+    },
+  });
+
+  const sendReply = async () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setSendError(null);
+    try {
+      const sent = await conversationsApi.sendMessage(threadKey, text, bookingType || undefined);
+      if (sent) {
+        setMessages((prev) => (prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]));
+      }
+      setDraft('');
+    } catch (err) {
+      const msg = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
+      setSendError(Array.isArray(msg) ? msg.join(', ') : msg || 'Failed to send the message');
+    } finally {
+      setSending(false);
+    }
+  };
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -506,7 +563,7 @@ export default function ConversationDetailPage() {
             <div className="text-center py-8 text-muted-foreground">
               <MessageCircle className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>No messages found for this conversation</p>
-              <p className="text-sm mt-2">Messages may still be syncing from Hospitable</p>
+              <p className="text-sm mt-2">Messages may still be syncing from your PMS</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -552,6 +609,37 @@ export default function ConversationDetailPage() {
               })}
             </div>
           )}
+
+          <div className="mt-6 border-t border-border pt-4 space-y-2">
+            <Textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  void sendReply();
+                }
+              }}
+              placeholder="Write a reply to the guest…"
+              className="min-h-[80px]"
+              maxLength={5000}
+              disabled={sending}
+            />
+            {sendError && <p className="text-sm text-red-600 dark:text-red-400">{sendError}</p>}
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs text-muted-foreground">
+                Sent through{' '}
+                <span className={`px-1.5 py-0.5 rounded ${PROVIDER_COLORS[providerOf(conversation)]}`}>
+                  {PROVIDER_LABELS[providerOf(conversation)]}
+                </span>{' '}
+                to the guest&apos;s {conversation.platform} thread · Ctrl+Enter to send
+              </span>
+              <Button onClick={() => void sendReply()} disabled={sending || !draft.trim()}>
+                {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+                Send
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

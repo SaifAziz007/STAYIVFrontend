@@ -45,7 +45,7 @@ const STANDALONE_SCREENS: ScreenRow[] = [
   { key: 'INQUIRIES', label: 'Inquiries' },
   { key: 'REVIEWS', label: 'Reviews' },
   { key: 'AI_KNOWLEDGE_BASE', label: 'AI chat / knowledge base' },
-  { key: 'HOSPITABLE_INTEGRATION', label: 'Settings (Hospitable)' },
+  { key: 'HOSPITABLE_INTEGRATION', label: 'Settings (Integrations)' },
   { key: 'USER_MANAGEMENT', label: 'Team (user management)' },
 ];
 

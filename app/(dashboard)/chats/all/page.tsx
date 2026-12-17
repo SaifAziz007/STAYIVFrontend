@@ -39,6 +39,7 @@ import {
   hasActiveFilters,
 } from '@/lib/chat-filters';
 import type { ChatFilterOptions } from '@/lib/conversations-api';
+import { PROVIDER_COLORS, PROVIDER_LABELS, providerOf } from '@/lib/integrations-api';
 
 
 function AllChatsPageContent() {
@@ -381,7 +382,7 @@ function AllChatsPageContent() {
         ) : (
           <>
             <RefreshCw className="h-4 w-4 mr-2" />
-            Sync from Hospitable
+            Sync from PMS
           </>
         )}
       </Button>
@@ -427,7 +428,9 @@ function AllChatsPageContent() {
           const conversationIdentifier = conversation.type === 'reservation'
             ? (conversation as ReservationConversation).conversationId
             : (conversation as InquiryConversation).hospitableInquiryId;
-          router.push(`/chats/conversation/${conversationIdentifier}?type=${conversation.type}`);
+          router.push(
+            `/chats/conversation/${encodeURIComponent(conversationIdentifier ?? conversation.id)}?type=${conversation.type}`,
+          );
         }}
       >
         <CardContent className="p-5">
@@ -475,6 +478,9 @@ function AllChatsPageContent() {
                   </Badge>
                   <Badge className="text-xs bg-gray-200 dark:bg-muted text-gray-700 dark:text-neutral-300 border-0 font-medium">
                     {conversation.type}
+                  </Badge>
+                  <Badge className={`text-xs border-0 font-medium ${PROVIDER_COLORS[providerOf(conversation)]}`}>
+                    {PROVIDER_LABELS[providerOf(conversation)]}
                   </Badge>
                 </div>
               </div>
@@ -737,7 +743,7 @@ function AllChatsPageContent() {
                       <p className="text-gray-600 dark:text-neutral-400 mb-4">
                         {hasActiveFilters(filters)
                           ? 'Try removing or changing your filters.'
-                          : 'No conversations available. Try syncing from Hospitable.'}
+                          : 'No conversations available. Try syncing from your PMS.'}
                       </p>
                       {hasActiveFilters(filters) && (
                         <Button variant="outline" onClick={() => applyFilters(EMPTY_FILTERS)}>

@@ -27,7 +27,7 @@ export default function ReviewsPage() {
       setProperties(data);
     } catch (error: any) {
       console.error('Failed to load properties:', error);
-      setError('Failed to load properties. Please ensure your Hospitable account is connected.');
+      setError('Failed to load properties. Please make sure a property management system is connected in Settings.');
     } finally {
       setLoading(false);
     }
@@ -35,10 +35,10 @@ export default function ReviewsPage() {
 
   const handlePropertyClick = (hospitablePropertyId: string | null) => {
     if (!hospitablePropertyId) {
-      alert('This property is not connected to Hospitable');
+      alert('This property is not connected to a property management system');
       return;
     }
-    router.push(`/reviews/${hospitablePropertyId}`);
+    router.push(`/reviews/${encodeURIComponent(hospitablePropertyId)}`);
   };
 
   usePageHeader({
@@ -81,10 +81,10 @@ export default function ReviewsPage() {
               No properties found
             </h2>
             <p className="text-gray-600 dark:text-muted-foreground mb-6 text-center max-w-md">
-              Connect your Hospitable account and sync your properties to view reviews.
+              Connect Hospitable, Guesty or Hostaway and sync your properties to view reviews.
             </p>
             <Button onClick={() => router.push('/settings')} className="gap-2">
-              Connect Hospitable
+              Connect a PMS
             </Button>
           </CardContent>
         </Card>
@@ -105,7 +105,7 @@ export default function ReviewsPage() {
                     <CardDescription className="mt-2">
                       {property.hospitablePropertyId ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/45 dark:text-green-300 dark:border-green-800 text-xs font-medium">
-                          <span>✓</span> Connected to Hospitable
+                          <span>✓</span> Connected to {property.pmsLabel || 'Hospitable'}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-orange-50 text-orange-700 border border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800 text-xs font-medium">

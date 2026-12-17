@@ -27,8 +27,15 @@ export function SyncProgress({ job, counts, syncing }: SyncProgressProps) {
 
   const isFailed = job.status === 'failed';
   const isDone = job.status === 'completed';
-  const phase = (job.phase ?? 'starting') as SyncPhase;
-  const meta = PHASE_META[phase] ?? PHASE_META.starting;
+  // Multi-PMS jobs report "<provider>:<phase>" (e.g. "guesty:messages").
+  const [providerPart, phasePart] = (job.phase ?? 'starting').includes(':')
+    ? (job.phase as string).split(':')
+    : [null, job.phase ?? 'starting'];
+  const phase = phasePart as SyncPhase;
+  const baseMeta = PHASE_META[phase] ?? PHASE_META.starting;
+  const meta = providerPart
+    ? { ...baseMeta, label: `${providerPart[0].toUpperCase()}${providerPart.slice(1)} · ${baseMeta.label}` }
+    : baseMeta;
   const percent = isDone ? 100 : meta.percent;
 
   return (

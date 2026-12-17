@@ -15,7 +15,8 @@ type RatingFilter = 'all' | 1 | 2 | 3 | 4 | 5;
 export default function PropertyReviewsPage() {
   const params = useParams();
   const router = useRouter();
-  const hospitablePropertyId = params.hospitablePropertyId as string;
+  // PMS listing key; Guesty / Hostaway keys contain a colon, which may arrive encoded.
+  const hospitablePropertyId = decodeURIComponent(params.hospitablePropertyId as string);
 
   const [reviews, setReviews] = useState<HospitableReview[]>([]);
   const [groupedReviews, setGroupedReviews] = useState<ReviewsByRating | null>(null);

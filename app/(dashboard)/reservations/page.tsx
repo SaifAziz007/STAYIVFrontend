@@ -169,7 +169,7 @@ export default function ReservationsPage() {
             <p className="text-gray-600 dark:text-neutral-400 max-w-md mx-auto">
               {search || checkInFrom || checkInTo
                 ? 'Try adjusting search or date filters.'
-                : 'Synced reservations from Hospitable will appear here.'}
+                : 'Synced reservations from your connected PMS will appear here.'}
             </p>
           </CardContent>
         </Card>

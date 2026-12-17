@@ -168,7 +168,7 @@ export default function InquiriesPage() {
             <p className="text-gray-600 dark:text-neutral-400 max-w-md mx-auto">
               {search || checkInFrom || checkInTo
                 ? 'Try adjusting search or date filters.'
-                : 'Synced inquiries from Hospitable will appear here.'}
+                : 'Synced inquiries from your connected PMS will appear here.'}
             </p>
           </CardContent>
         </Card>
