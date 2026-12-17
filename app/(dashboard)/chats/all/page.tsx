@@ -40,6 +40,7 @@ import {
 } from '@/lib/chat-filters';
 import type { ChatFilterOptions } from '@/lib/conversations-api';
 import { PROVIDER_COLORS, PROVIDER_LABELS, providerOf } from '@/lib/integrations-api';
+import { ChatTriageDrawer, CompactChatRow, conversationKey } from '@/components/chats/chat-triage';
 
 
 function AllChatsPageContent() {
@@ -64,6 +65,10 @@ function AllChatsPageContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [moodStats, setMoodStats] = useState<MoodStats | null>(null);
+  const [view, setView] = useState<'compact' | 'cards'>('compact');
+  const [triageId, setTriageId] = useState<string | null>(null);
+  useEffect(() => { const v = localStorage.getItem('stayiv.chatView'); if (v === 'cards' || v === 'compact') setView(v); }, []);
+  const changeView = (v: 'compact' | 'cards') => { setView(v); localStorage.setItem('stayiv.chatView', v); };
   const PAGE_SIZE = 20;
 
   const loadMoodStats = useCallback(async () => {
@@ -414,6 +419,17 @@ function AllChatsPageContent() {
 
 
 
+  const renderList = () => view === 'cards' ? conversations.map(renderConversationCard) : (
+    <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-border bg-white dark:bg-card">
+      {conversations.map((c) => (
+        <CompactChatRow key={`${c.type}-${c.id}`} c={c} team={filterOptions?.teamMembers ?? []}
+          onOpen={() => router.push(`/chats/conversation/${encodeURIComponent(conversationKey(c))}?type=${c.type}`)}
+          onTriage={() => setTriageId(conversationKey(c))}
+          onChanged={() => void loadConversations()} />
+      ))}
+    </div>
+  );
+
   const renderConversationCard = (conversation: Conversation) => {
     const guest = conversationsApi.parseGuestData(conversation.guestData);
     const guests = conversationsApi.parseGuestsData(conversation.guestsData);
@@ -712,10 +728,18 @@ function AllChatsPageContent() {
               options={filterOptions}
               onChange={applyFilters}
             />
-            <p className="text-sm text-gray-600 dark:text-muted-foreground">
-              {total} {total === 1 ? 'conversation' : 'conversations'}
-              {hasActiveFilters(filters) ? ' matching your filters' : ''}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-gray-600 dark:text-muted-foreground">
+                {total} {total === 1 ? 'conversation' : 'conversations'}
+                {hasActiveFilters(filters) ? ' matching your filters' : ''}
+                {filters.sort === 'needs_reply' ? ' · awaiting reply first' : ''}
+              </p>
+              <div className="flex rounded-md border border-gray-200 dark:border-border text-xs">
+                {(['compact', 'cards'] as const).map((v) => (
+                  <button key={v} type="button" onClick={() => changeView(v)} className={`px-2.5 py-1 capitalize ${view === v ? 'bg-gray-100 dark:bg-muted font-medium' : 'text-gray-500'}`}>{v}</button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as any)}>
@@ -754,7 +778,7 @@ function AllChatsPageContent() {
                   </Card>
                 ) : (
                   <>
-                    {conversations.map(renderConversationCard)}
+                    {renderList()}
                     {renderPagination()}
                   </>
                 )}
@@ -784,7 +808,7 @@ function AllChatsPageContent() {
                   </Card>
                 ) : (
                   <>
-                    {conversations.map(renderConversationCard)}
+                    {renderList()}
                     {renderPagination()}
                   </>
                 )}
@@ -805,7 +829,7 @@ function AllChatsPageContent() {
                   </Card>
                 ) : (
                   <>
-                    {conversations.map(renderConversationCard)}
+                    {renderList()}
                     {renderPagination()}
                   </>
                 )}
@@ -862,6 +886,7 @@ function AllChatsPageContent() {
           reservationData={getReservationData(selectedConversation)}
         />
       )}
+      {triageId && <ChatTriageDrawer conversationId={triageId} team={filterOptions?.teamMembers ?? []} onClose={() => setTriageId(null)} onChanged={() => void loadConversations()} />}
       <FilterDrawer
         open={panelOpen}
         onOpenChange={setPanelOpen}

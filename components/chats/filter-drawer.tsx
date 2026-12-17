@@ -336,6 +336,19 @@ export default function FilterDrawer({
 
           <Section title="AI">
             <div className="space-y-1">
+              {[
+                { value: 'critical', label: 'Priority: critical' },
+                { value: 'high', label: 'Priority: high' },
+                { value: 'normal', label: 'Priority: normal' },
+                { value: 'low', label: 'Priority: can wait' },
+              ].map((p) => (
+                <CheckRow
+                  key={p.value}
+                  label={p.label}
+                  checked={draft.priorities.includes(p.value)}
+                  onToggle={() => toggle('priorities', p.value)}
+                />
+              ))}
               {MOOD_OPTIONS.map((mood) => (
                 <CheckRow
                   key={mood.value}
@@ -392,7 +405,7 @@ export default function FilterDrawer({
               ))}
             </div>
             <p className="text-xs text-gray-400 dark:text-muted-foreground">
-              A chat counts as assigned once a team member has claimed it.
+              A chat counts as assigned once a team member claims it, or someone assigns it from the chat list.
             </p>
           </Section>
         </div>

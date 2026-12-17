@@ -18,6 +18,7 @@ export const MESSAGE_STATUSES = [
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number]['value'];
 
 export const SORT_OPTIONS = [
+  { value: 'needs_reply', label: 'Needs Reply First' },
   { value: 'recent', label: 'Most Recent Activity' },
   { value: 'oldest', label: 'Oldest Activity' },
   { value: 'checkin_soonest', label: 'Check-in Soonest' },
@@ -39,6 +40,8 @@ export interface ChatFilters {
   moods: string[];
   messageStatuses: MessageStatus[];
   assignedTo: string[];
+  /** critical / high / normal — set by AI triage or by hand. */
+  priorities: string[];
   checkInFrom?: string;
   checkInTo?: string;
   checkOutFrom?: string;
@@ -65,11 +68,12 @@ export const EMPTY_FILTERS: ChatFilters = {
   moods: [],
   messageStatuses: [],
   assignedTo: [],
+  priorities: [],
   hasIssueAlert: false,
   needsAttention: false,
   earlyCheckin: false,
   lateCheckout: false,
-  sort: 'recent',
+  sort: 'needs_reply',
   quick: 'all',
 };
 
@@ -211,6 +215,7 @@ export const QUICK_FILTERS: QuickFilter[] = [
   },
   { value: 'upcoming', label: 'Upcoming', build: () => ({ stayStatuses: ['upcoming'] }) },
   { value: 'checked_out', label: 'Checked Out', build: () => ({ stayStatuses: ['checked_out'] }) },
+  { value: 'critical', label: 'Critical', build: () => ({ priorities: ['critical', 'high'] }) },
   { value: 'unread', label: 'Unread', build: () => ({ messageStatuses: ['unread'] }) },
   { value: 'needs_attention', label: 'Needs Attention', build: () => ({ needsAttention: true }) },
   { value: 'cancelled', label: 'Cancelled', build: () => ({ stayStatuses: ['cancelled'] }) },
@@ -247,6 +252,7 @@ const LIST_KEYS = [
   'moods',
   'messageStatuses',
   'assignedTo',
+  'priorities',
 ] as const;
 
 const SCALAR_KEYS = [
@@ -280,7 +286,7 @@ export function filtersToSearchParams(filters: ChatFilters, extra?: Record<strin
   if (filters.needsAttention) params.set('needsAttention', 'true');
   if (filters.earlyCheckin) params.set('earlyCheckin', 'true');
   if (filters.lateCheckout) params.set('lateCheckout', 'true');
-  if (filters.sort && filters.sort !== 'recent') params.set('sort', filters.sort);
+  if (filters.sort && filters.sort !== EMPTY_FILTERS.sort) params.set('sort', filters.sort);
   if (filters.quick && filters.quick !== 'all') params.set('quick', filters.quick);
 
   for (const [key, value] of Object.entries(extra ?? {})) {
@@ -305,6 +311,7 @@ export function filtersFromSearchParams(params: URLSearchParams): ChatFilters {
     moods: list('moods'),
     messageStatuses: list('messageStatuses') as MessageStatus[],
     assignedTo: list('assignedTo'),
+    priorities: list('priorities'),
     checkInFrom: params.get('checkInFrom') ?? undefined,
     checkInTo: params.get('checkInTo') ?? undefined,
     checkOutFrom: params.get('checkOutFrom') ?? undefined,
@@ -316,7 +323,7 @@ export function filtersFromSearchParams(params: URLSearchParams): ChatFilters {
     needsAttention: params.get('needsAttention') === 'true',
     earlyCheckin: params.get('earlyCheckin') === 'true',
     lateCheckout: params.get('lateCheckout') === 'true',
-    sort: (params.get('sort') as SortKey) ?? 'recent',
+    sort: (params.get('sort') as SortKey) ?? EMPTY_FILTERS.sort,
     quick: params.get('quick') ?? 'all',
   };
 }

@@ -10,6 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ImageGalleryModal } from '@/components/image-gallery-modal';
 import { cn } from '@/lib/utils';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { ScanChatsButton } from '@/components/ops/ai-actions';
 import { resolvePropertyNameFromRecord } from '@/lib/reservation-property-display';
 
 export default function LostAndFoundPage() {
@@ -145,6 +146,8 @@ export default function LostAndFoundPage() {
   const lostFoundHeaderActions = useMemo(() => {
     if (loading) return null;
     return (
+      <div className="flex flex-wrap items-center gap-3">
+      <ScanChatsButton onDone={loadEntries} />
       <div className="flex flex-wrap items-center gap-3 px-4 py-2 bg-purple-50 dark:bg-purple-950/40 rounded-lg border border-purple-200 dark:border-purple-800/60 max-w-full">
         <Package className="h-5 w-5 text-purple-600 dark:text-purple-400 shrink-0" />
         <span className="text-2xl font-bold text-gray-900 dark:text-foreground">{filteredEntries.length}</span>
@@ -152,12 +155,13 @@ export default function LostAndFoundPage() {
           {statusFilter === 'all' ? 'Total Items' : `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)} Items`}
         </span>
       </div>
+      </div>
     );
   }, [loading, filteredEntries.length, statusFilter]);
 
   usePageHeader({
     title: 'Lost & Found',
-    description: 'Manage lost and found items from guest reservations',
+    description: 'Items guests left behind — logged by your team or detected by AI in guest chats',
     actions: lostFoundHeaderActions,
   });
 

@@ -1,258 +1,100 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Loader2, FileText, Calendar, Users, Home, Trash2 } from 'lucide-react';
-import { issuesApi, type Issue } from '@/lib/issues-api';
-import { useToast } from '@/hooks/use-toast';
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Plus, Wrench } from 'lucide-react';
+import { toast } from 'sonner';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { Button } from '@/components/ui/button';
+import { RecordFormDrawer } from '@/components/ops/record-form';
+import { RecordsView } from '@/components/ops/records-view';
+import { StatCard, StatusPill } from '@/components/ops/ui';
+import { useLoad } from '@/components/ops/use-records';
+import { opsApi, recordsApi } from '@/lib/ops-api';
+import { ago, date, money, num, titleCase } from '@/components/ops/format';
 
-type IssueStatusTab = 'open' | 'closed';
+const CATEGORIES = ['plumbing', 'electrical', 'hvac', 'appliance', 'wifi', 'cleanliness', 'pest', 'noise', 'access', 'furniture', 'other'];
+const SEVERITIES = ['urgent', 'high', 'medium', 'low'];
+const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
+const SEV_TONE: Record<string, string> = { urgent: 'critical', high: 'high', medium: 'pending', low: 'normal' };
 
 export default function IssuesPage() {
-  const [issues, setIssues] = useState<Issue[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [statusTab, setStatusTab] = useState<IssueStatusTab>('open');
-  const { toast } = useToast();
-
-  const loadIssues = useCallback(
-    async (status: IssueStatusTab) => {
-      try {
-        setLoading(true);
-        const data = await issuesApi.getIssues(status);
-        setIssues(data);
-      } catch (error) {
-        console.error('Error loading issues:', error);
-        toast({
-          title: 'Error',
-          description: 'Failed to load issues',
-          variant: 'destructive',
-        });
-      } finally {
-        setLoading(false);
-      }
-    },
-    [toast],
-  );
-
-  useEffect(() => {
-    void loadIssues(statusTab);
-  }, [statusTab, loadIssues]);
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this issue?')) {
-      return;
-    }
-
-    try {
-      await issuesApi.deleteIssue(id);
-      toast({
-        title: 'Success',
-        description: 'Issue deleted successfully',
-      });
-      void loadIssues(statusTab);
-    } catch (error) {
-      console.error('Error deleting issue:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to delete issue',
-        variant: 'destructive',
-      });
-    }
-  };
-
-  const handleUpdateStatus = async (id: string, newStatus: string) => {
-    try {
-      await issuesApi.updateIssueStatus(id, newStatus);
-      toast({
-        title: 'Success',
-        description: 'Issue status updated successfully',
-      });
-      void loadIssues(statusTab);
-    } catch (error) {
-      console.error('Error updating issue status:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to update issue status',
-        variant: 'destructive',
-      });
-    }
-  };
-
-  usePageHeader({
-    title: statusTab === 'open' ? 'Open Issues' : 'Closed Issues',
-    description: 'Track and manage issues reported for guest reservations',
-  });
-
-  const emptyTitle =
-    statusTab === 'open' ? 'No open issues' : 'No closed issues';
-  const emptyDescription =
-    statusTab === 'open'
-      ? 'Issues logged from conversations will appear here'
-      : 'Issues you mark as closed will appear here';
+  const [tick, setTick] = useState(0);
+  const [edit, setEdit] = useState<any | null>(null);
+  const actions = useMemo(() => <Button size="sm" onClick={() => setEdit({})}><Plus /> New issue</Button>, []);
+  usePageHeader({ title: 'Maintenance & issues', description: 'Everything that needs fixing — from guest chats, reviews, cleaner reports and inspections. Assign it, track it, close it.', actions });
+  const { data: team } = useLoad<any>(() => opsApi.team(), []);
+  const { data: st } = useLoad(() => recordsApi.aggregate('issues', { groupBy: 'status' }), [tick]);
+  const { data: sev } = useLoad(() => recordsApi.aggregate('issues', { groupBy: 'severity', status: 'open,in_progress' }), [tick]);
+  const { data: unassigned } = useLoad(() => recordsApi.list('issues', { status: 'open,in_progress', assigneeId: 'null', limit: 1 }), [tick]);
+  const count = (agg: any, k: string, v: string) => agg?.groups.find((g: any) => g[k] === v)?.count ?? 0;
+  const members = (team?.members ?? []).filter((m: any) => m.isActive !== false);
+  const assignees = members.map((m: any) => ({ value: m.id, label: `${m.name ?? m.email}${m.jobTitle ? ` · ${m.jobTitle}` : ''}` }));
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      <Tabs
-        value={statusTab}
-        onValueChange={(v) => setStatusTab(v as IssueStatusTab)}
-        className="w-full"
-      >
-        <TabsList className="grid w-full max-w-md grid-cols-2 sm:w-auto sm:inline-grid">
-          <TabsTrigger value="open">Open</TabsTrigger>
-          <TabsTrigger value="closed">Closed</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {loading ? (
-        <div className="flex items-center justify-center min-h-[320px]">
-          <div className="text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600 dark:text-blue-400 mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-muted-foreground">Loading issues...</p>
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <StatCard label="Open" value={num(count(st, 'status', 'open'))} />
+        <StatCard label="In progress" value={num(count(st, 'status', 'in_progress'))} />
+        <StatCard label="Urgent / high" value={num(count(sev, 'severity', 'urgent') + count(sev, 'severity', 'high'))} tone={count(sev, 'severity', 'urgent') ? 'red' : undefined} />
+        <StatCard label="Unassigned" value={num(unassigned?.total ?? 0)} tone={unassigned?.total ? 'amber' : undefined} />
+        <StatCard label="Resolved" value={num(count(st, 'status', 'resolved') + count(st, 'status', 'closed'))} />
+      </div>
+      <RecordsView
+        resource="issues"
+        reloadKey={tick}
+        onRowClick={setEdit}
+        searchPlaceholder="Search issue, guest, property, assignee…"
+        defaultSort={{ field: 'createdAt', order: 'desc' }}
+        filters={[
+          { key: 'status', label: 'Status', options: STATUSES.map((v) => ({ value: v, label: titleCase(v) })) },
+          { key: 'severity', label: 'Severity', options: SEVERITIES.map((v) => ({ value: v, label: titleCase(v) })) },
+          { key: 'category', label: 'Category', options: CATEGORIES.map((v) => ({ value: v, label: titleCase(v) })) },
+          { key: 'assigneeId', label: 'Assignee', options: [{ value: 'null', label: 'Unassigned' }, ...assignees] },
+          { key: 'propertyName', label: 'Property', format: (v) => v },
+          { key: 'source', label: 'Source', format: titleCase },
+        ]}
+        rowClassName={(r) => (r.severity === 'urgent' && ['open', 'in_progress'].includes(r.status) ? 'bg-red-50/60 dark:bg-red-950/20' : undefined)}
+        columns={[
+          { key: 'title', header: 'Issue', render: (r) => <div className="max-w-md"><div className="font-medium line-clamp-1">{r.title ?? r.openIssues ?? 'Issue'}</div><div className="text-xs text-gray-500 line-clamp-1">{r.description ?? r.openIssues}</div></div> },
+          { key: 'propertyName', header: 'Property', render: (r) => <div><div>{r.propertyName ?? '—'}</div>{r.guestName && <div className="text-xs text-gray-500">{r.guestName}</div>}</div> },
+          { key: 'category', header: 'Category', render: (r) => (r.category ? titleCase(r.category) : '—') },
+          { key: 'severity', header: 'Severity', render: (r) => (r.severity ? <StatusPill value={SEV_TONE[r.severity] ?? 'normal'} label={titleCase(r.severity)} /> : '—') },
+          { key: 'assigneeName', header: 'Assignee', render: (r) => r.assigneeName ?? <span className="text-amber-600 text-xs">Unassigned</span> },
+          { key: 'source', header: 'Source', render: (r) => <span className="text-xs text-gray-500">{titleCase(r.source ?? 'manual')}</span> },
+          { key: 'createdAt', header: 'Reported', sortable: true, render: (r) => <span className="text-xs text-gray-500">{ago(r.createdAt)}</span> },
+          { key: 'status', header: 'Status', render: (r) => <StatusPill value={r.status} /> },
+        ]}
+      />
+      <RecordFormDrawer
+        resource="issues"
+        record={edit}
+        title={edit?.id ? (edit.title ?? 'Issue') : 'New issue'}
+        defaults={{ status: 'open', severity: 'medium', source: 'manual', category: 'other' }}
+        onClose={() => setEdit(null)}
+        onSaved={() => { toast.success('Saved'); setEdit(null); setTick((t) => t + 1); }}
+        extra={edit?.id ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-md bg-gray-50 dark:bg-muted/40 p-3 text-xs text-gray-600 dark:text-gray-400">
+            <Wrench className="h-4 w-4" />
+            <span>Reported {date(edit.createdAt)} via {titleCase(edit.source ?? 'manual')}</span>
+            {edit.reservationCode && <span>Reservation {edit.reservationCode}</span>}
+            {edit.cost ? <span>Cost {money(edit.cost)}</span> : null}
+            {edit.conversationId && <Link className="text-blue-600 hover:underline" href={`/chats/conversation/${encodeURIComponent(edit.conversationId)}`}>Open guest chat</Link>}
           </div>
-        </div>
-      ) : issues.length === 0 ? (
-        <Card className="border-gray-200 dark:border-border">
-          <CardContent className="p-16 text-center">
-            <div className="p-4 bg-gradient-to-br from-red-100 to-orange-100 dark:from-red-950/45 dark:to-orange-950/40 rounded-2xl inline-flex mb-6">
-              <FileText className="h-12 w-12 text-red-600 dark:text-red-400" />
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-foreground mb-2">{emptyTitle}</h3>
-            <p className="text-gray-600 dark:text-muted-foreground">{emptyDescription}</p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4">
-          {issues.map((issue) => (
-            <Card key={issue.id} className="border-gray-200 dark:border-border hover:shadow-md transition-shadow">
-              <CardHeader>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-3 mb-3 flex-wrap">
-                      <CardTitle className="text-lg font-semibold text-gray-900 dark:text-foreground">{issue.guestName}</CardTitle>
-                      <Badge
-                        variant={issue.status === 'open' ? 'destructive' : 'secondary'}
-                        className={
-                          issue.status === 'open'
-                            ? 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950/45 dark:text-red-300 dark:border-red-800/60'
-                            : 'bg-green-100 text-green-800 border-green-200 dark:bg-green-950/45 dark:text-green-300 dark:border-green-800/60'
-                        }
-                      >
-                        {issue.status.toUpperCase()}
-                      </Badge>
-                    </div>
-                    <div className="flex flex-wrap gap-4 text-sm">
-                      {issue.propertyName && (
-                        <div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
-                          <Home className="h-4 w-4 text-gray-500 dark:text-muted-foreground shrink-0" />
-                          <span className="font-medium text-foreground">{issue.propertyName}</span>
-                        </div>
-                      )}
-                      {issue.reservationCode && (
-                        <div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
-                          <FileText className="h-4 w-4 text-gray-500 dark:text-muted-foreground shrink-0" />
-                          <span className="font-mono text-xs">{issue.reservationCode}</span>
-                        </div>
-                      )}
-                      <div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
-                        <Calendar className="h-4 w-4 text-gray-500 dark:text-muted-foreground shrink-0" />
-                        <span>
-                          {issue.checkInDate
-                            ? new Date(issue.checkInDate).toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                              })
-                            : '—'}
-                          {' – '}
-                          {issue.checkOutDate
-                            ? new Date(issue.checkOutDate).toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                              })
-                            : '—'}
-                        </span>
-                      </div>
-                      {issue.numberOfGuests && (
-                        <div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
-                          <Users className="h-4 w-4 text-gray-500 dark:text-muted-foreground shrink-0" />
-                          <span>{issue.numberOfGuests} guests</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDelete(issue.id)}
-                    className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-950/35 shrink-0"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {issue.openIssues && (
-                    <div>
-                      <h4 className="font-semibold text-red-700 dark:text-red-400 mb-2 flex items-center gap-2">
-                        <span className="w-2 h-2 bg-red-500 rounded-full shrink-0" />
-                        Open Issues
-                      </h4>
-                      <p className="text-sm text-gray-700 dark:text-neutral-300 whitespace-pre-wrap bg-red-50 dark:bg-red-950/35 p-4 rounded-lg border border-red-200 dark:border-red-900/50">
-                        {issue.openIssues}
-                      </p>
-                    </div>
-                  )}
-                  {issue.closedIssues && (
-                    <div>
-                      <h4 className="font-semibold text-green-700 dark:text-green-400 mb-2 flex items-center gap-2">
-                        <span className="w-2 h-2 bg-green-500 rounded-full shrink-0" />
-                        Closed Issues
-                      </h4>
-                      <p className="text-sm text-gray-700 dark:text-neutral-300 whitespace-pre-wrap bg-green-50 dark:bg-green-950/35 p-4 rounded-lg border border-green-200 dark:border-green-900/50">
-                        {issue.closedIssues}
-                      </p>
-                    </div>
-                  )}
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-3 border-t border-gray-200 dark:border-border">
-                    <p className="text-xs text-gray-500 dark:text-muted-foreground">
-                      Created: {new Date(issue.createdAt).toLocaleString()}
-                    </p>
-                    <div className="flex flex-wrap gap-2 justify-end">
-                      {issue.status === 'open' ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleUpdateStatus(issue.id, 'closed')}
-                          className="gap-2"
-                        >
-                          Mark as Closed
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleUpdateStatus(issue.id, 'open')}
-                          className="gap-2"
-                        >
-                          Reopen
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+        ) : undefined}
+        fields={[
+          { key: 'title', label: 'Title', required: true, wide: true },
+          { key: 'description', label: 'Details', type: 'textarea' },
+          { key: 'category', label: 'Category', type: 'select', options: CATEGORIES.map((v) => ({ value: v, label: titleCase(v) })) },
+          { key: 'severity', label: 'Severity', type: 'select', options: SEVERITIES.map((v) => ({ value: v, label: titleCase(v) })) },
+          { key: 'assigneeId', label: 'Assign to', type: 'select', options: assignees },
+          { key: 'status', label: 'Status', type: 'select', options: STATUSES.map((v) => ({ value: v, label: titleCase(v) })) },
+          { key: 'propertyName', label: 'Property' },
+          { key: 'dueAt', label: 'Due', type: 'date' },
+          { key: 'cost', label: 'Repair cost ($)', type: 'number' },
+          { key: 'resolutionNote', label: 'Resolution note', wide: true },
+        ]}
+      />
     </div>
   );
 }
-
-

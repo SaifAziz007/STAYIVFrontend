@@ -1,434 +1,120 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { cleaningApi, Cleaning } from '@/lib/cleaning-api';
-import { conversationsApi, ReservationConversation } from '@/lib/conversations-api';
-import { Sparkles, Loader2, AlertCircle, Calendar, Users, CheckCircle, Home } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
+import { useMemo, useState } from 'react';
+import { CalendarPlus, CheckCircle2, ExternalLink, RotateCcw, TriangleAlert } from 'lucide-react';
+import { toast } from 'sonner';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { opsApi, recordsApi } from '@/lib/ops-api';
+import { ActionButton, CopyButton, Drawer, Field, StatCard, StatusPill } from '@/components/ops/ui';
+import { RecordsView } from '@/components/ops/records-view';
+import { useLoad } from '@/components/ops/use-records';
+import { date, money, num, titleCase } from '@/components/ops/format';
 
-export default function CleaningPage() {
-    const { toast } = useToast();
-    const [selectedDate, setSelectedDate] = useState<string>(
-        new Date().toISOString().split('T')[0]
-    );
-    const [reservations, setReservations] = useState<ReservationConversation[]>([]);
-    const [cleanings, setCleanings] = useState<Cleaning[]>([]);
-    const [cleaningReservationIds, setCleaningReservationIds] = useState<string[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [markingDone, setMarkingDone] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<'pending' | 'completed'>('pending');
+const STATUSES = ['scheduled', 'in_progress', 'submitted', 'flagged', 'approved'];
+const cleanerLink = (token: string) => `${typeof window !== 'undefined' ? window.location.origin : ''}/clean/${token}`;
 
-    useEffect(() => {
-        loadCleaningData();
-    }, [selectedDate]);
+export default function TurnoversPage() {
+  const [tick, setTick] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const actions = useMemo(() => (
+    <ActionButton onClick={async () => { const r = await opsApi.generateCleaning(14); toast.success(r.created ? `Scheduled ${r.created} turnover(s)` : 'Every checkout in the next 14 days already has a cleaning'); setTick((t) => t + 1); }}>
+      <CalendarPlus /> Schedule from checkouts
+    </ActionButton>
+  ), []);
+  usePageHeader({ title: 'Turnovers', description: 'Each checkout gets a cleaning with a link for the cleaner to upload photos; AI checks them against the property standard', actions });
 
-    const loadCleaningData = async () => {
-        try {
-            setLoading(true);
-            setError(null);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today.getTime() + 86_400_000);
+  const { data: todayStats } = useLoad(() => recordsApi.aggregate('cleaning-tasks', { groupBy: 'status', scheduledFor_from: today.toISOString(), scheduledFor_to: tomorrow.toISOString() }), [tick]);
+  const { data: flagged } = useLoad(() => recordsApi.list('cleaning-tasks', { status: 'flagged', limit: 1 }), [tick]);
+  const t = (s: string) => todayStats?.groups.find((g: any) => g.status === s)?.count ?? 0;
+  const todayTotal = todayStats?.groups.reduce((a: number, g: any) => a + g.count, 0) ?? 0;
 
-            // Use the new endpoint to fetch reservations by checkout date
-            const checkoutsOnDate = await conversationsApi.getReservationsByCheckout(selectedDate);
-            setReservations(checkoutsOnDate);
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <StatCard label="Cleanings today" value={num(todayTotal)} />
+        <StatCard label="In progress" value={num(t('in_progress'))} />
+        <StatCard label="Waiting for review" value={num(t('submitted'))} tone={t('submitted') ? 'amber' : undefined} />
+        <StatCard label="Approved today" value={num(t('approved'))} />
+        <StatCard label="Flagged by AI" value={num(flagged?.total)} tone={flagged?.total ? 'red' : undefined} sub="all open" />
+      </div>
+      <RecordsView
+        resource="cleaning-tasks"
+        reloadKey={tick}
+        onRowClick={(r) => setOpenId(r.id)}
+        searchPlaceholder="Search property, guest, cleaner…"
+        defaultSort={{ field: 'scheduledFor', order: 'asc' }}
+        base={{ scheduledFor_from: new Date(today.getTime() - 3 * 86_400_000).toISOString() }}
+        filters={[
+          { key: 'status', label: 'Status', options: STATUSES.map((s) => ({ value: s, label: titleCase(s) })) },
+          { key: 'cleanerName', label: 'Cleaner', format: (v) => v },
+          { key: 'propertyName', label: 'Property', format: (v) => v },
+        ]}
+        rowClassName={(r) => (r.status === 'flagged' ? 'bg-red-50/40 dark:bg-red-950/10' : undefined)}
+        columns={[
+          { key: 'scheduledFor', header: 'When', sortable: true, render: (r) => <div><div className="font-medium">{date(r.scheduledFor)}</div><div className="text-xs text-gray-500">due {new Date(r.dueBy ?? r.scheduledFor).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div></div> },
+          { key: 'propertyName', header: 'Property', sortable: true, render: (r) => <div><div>{r.propertyName}</div>{r.notes && <div className="text-xs text-amber-700 dark:text-amber-400 line-clamp-1">{r.notes}</div>}</div> },
+          { key: 'cleanerName', header: 'Cleaner', render: (r) => r.cleanerName ?? <span className="text-gray-400">Unassigned</span> },
+          { key: 'nextGuestName', header: 'Next guest', render: (r) => r.nextGuestName ?? <span className="text-gray-400">—</span> },
+          { key: 'aiSummary', header: 'AI inspection', className: 'max-w-sm', render: (r) => r.aiSummary ? <span className={`text-xs ${r.flagsCount ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{r.flagsCount ? <TriangleAlert className="mr-1 inline h-3.5 w-3.5" /> : <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" />}{r.aiSummary}</span> : <span className="text-xs text-gray-400">Waiting for photos</span> },
+          { key: 'status', header: 'Status', render: (r) => <StatusPill value={r.status} /> },
+          { key: '_a', header: '', align: 'right', render: (r) => <CopyButton text={cleanerLink(r.uploadToken)} label="Cleaner link" /> },
+        ]}
+      />
+      {openId && <TaskDrawer id={openId} onClose={() => setOpenId(null)} onChanged={() => setTick((x) => x + 1)} />}
+    </div>
+  );
+}
 
-            // Fetch cleaning records for this date
-            const cleaningRecords = await cleaningApi.getCleanings(selectedDate);
-            setCleanings(cleaningRecords);
-
-            // Get IDs of reservations that have cleaning records
-            const cleanedIds = await cleaningApi.getCleaningReservationIds(selectedDate);
-            setCleaningReservationIds(cleanedIds);
-
-        } catch (error: any) {
-            console.error('Failed to load cleaning data:', error);
-            setError('Failed to load cleaning data. Please try again.');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const getPropertyName = (reservation: ReservationConversation): string => {
-        return reservation.propertyName || 'Unknown Property';
-    };
-
-
-    const handleMarkAsDone = async (reservation: ReservationConversation) => {
-        try {
-            setMarkingDone(reservation.id);
-
-            const guestData = conversationsApi.parseGuestData(reservation.guestData);
-            const guestsData = conversationsApi.parseGuestsData(reservation.guestsData);
-
-            const checkoutDate = reservation.checkOut
-                ? new Date(reservation.checkOut).toISOString().split('T')[0]
-                : selectedDate;
-
-            await cleaningApi.markCleaningDone({
-                reservationId: reservation.id,
-                reservationCode: reservation.code,
-                guestName: guestData ? `${guestData.first_name} ${guestData.last_name || ''}`.trim() : 'Unknown Guest',
-                propertyId: undefined,
-                propertyName: reservation.propertyName, // Simplified - directly from reservation
-                hospitablePropertyId: undefined,
-                platform: reservation.platform,
-                checkoutDate: checkoutDate,
-                arrivalDate: reservation.checkIn,
-                departureDate: reservation.checkOut,
-                numberOfGuests: guestsData?.total || 1,
-                notes: '',
-                reservationData: JSON.parse(reservation.rawData),
-            });
-
-            toast({
-                title: 'Success!',
-                description: 'Cleaning marked as done.',
-            });
-
-            loadCleaningData();
-        } catch (error: any) {
-            toast({
-                title: 'Error',
-                description: 'Failed to mark cleaning as done.',
-                variant: 'destructive',
-            });
-        } finally {
-            setMarkingDone(null);
-        }
-    };
-
-    const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-        });
-    };
-
-    const formatTime = (dateString: string) => {
-        return new Date(dateString).toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-        });
-    };
-
-    const getPlatformColor = (platform: string) => {
-        switch (platform.toLowerCase()) {
-            case 'airbnb':
-                return 'bg-red-100 text-red-700 dark:bg-red-950/45 dark:text-red-300 border-0';
-            case 'booking':
-            case 'booking.com':
-                return 'bg-blue-100 text-blue-700 dark:bg-blue-950/45 dark:text-blue-300 border-0';
-            case 'vrbo':
-                return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950/45 dark:text-yellow-300 border-0';
-            default:
-                return 'bg-gray-100 text-gray-700 dark:bg-muted dark:text-muted-foreground border-0';
-        }
-    };
-
-    // Separate pending and completed cleanings
-    const pendingCleanings = reservations.filter(
-        (res) => !cleaningReservationIds.includes(res.id)
-    );
-    const completedCleanings = reservations.filter(
-        (res) => cleaningReservationIds.includes(res.id)
-    );
-
-    const cleaningHeaderActions = useMemo(() => {
-        if (loading) return null;
-        return (
-            <div className="flex items-center gap-3 px-4 py-2 bg-blue-50 dark:bg-blue-950/40 rounded-lg border border-blue-200 dark:border-blue-800/60">
-                <Sparkles className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                <span className="text-2xl font-bold text-gray-900 dark:text-foreground">{reservations.length}</span>
-                <span className="text-gray-600 dark:text-muted-foreground text-sm font-medium">Cleanings</span>
-            </div>
-        );
-    }, [loading, reservations.length]);
-
-    usePageHeader({
-        title: 'Cleaning Schedule',
-        description: 'Manage property cleanings based on checkout dates',
-        actions: cleaningHeaderActions,
-    });
-
-    if (loading) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[400px]">
-                <Loader2 className="h-12 w-12 animate-spin text-blue-600 dark:text-blue-400 mb-4" />
-                <p className="text-gray-600 dark:text-muted-foreground">Loading cleaning schedule...</p>
-            </div>
-        );
-    }
-
-    return (
-        <div className="max-w-7xl mx-auto">
-            {/* Date Picker */}
-            <Card className="mb-6 border-gray-200 dark:border-border">
-                <CardContent className="pt-6">
-                    <div className="flex flex-wrap items-center gap-4">
-                        <Calendar className="h-5 w-5 text-gray-600 dark:text-muted-foreground shrink-0" />
-                        <label className="text-sm font-medium text-gray-700 dark:text-foreground">
-                            Select Date:
-                        </label>
-                        <input
-                            type="date"
-                            value={selectedDate}
-                            onChange={(e) => setSelectedDate(e.target.value)}
-                            className="border border-gray-300 dark:border-border rounded-lg px-4 py-2 text-sm bg-white dark:bg-card text-foreground focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400"
-                        />
-                        <div className="ml-auto text-sm text-gray-600 dark:text-muted-foreground">
-                            {pendingCleanings.length} pending • {completedCleanings.length} completed
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {error && (
-                <Card className="mb-6 border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/25">
-                    <CardContent className="pt-6">
-                        <div className="flex items-start gap-3">
-                            <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400 mt-0.5" />
-                            <div>
-                                <p className="font-medium text-red-900 dark:text-red-200">Error</p>
-                                <p className="text-sm text-red-700 dark:text-red-300/90">{error}</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* Tabs */}
-            <div className="mb-6">
-                <div className="border-b border-gray-200 dark:border-border">
-                    <nav className="-mb-px flex space-x-8" aria-label="Tabs">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('pending')}
-                            className={cn(
-                                'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors',
-                                activeTab === 'pending'
-                                    ? 'border-yellow-500 text-yellow-600 dark:text-yellow-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-muted-foreground dark:hover:text-foreground dark:hover:border-border'
-                            )}
-                        >
-                            <span className="flex items-center gap-2">
-                                <span className="w-2 h-2 bg-yellow-500 rounded-full shrink-0" />
-                                Pending
-                                <span
-                                    className={cn(
-                                        'ml-2 py-0.5 px-2.5 rounded-full text-xs',
-                                        activeTab === 'pending'
-                                            ? 'bg-yellow-100 text-yellow-600 dark:bg-yellow-950/55 dark:text-yellow-300'
-                                            : 'bg-gray-100 text-gray-600 dark:bg-muted dark:text-muted-foreground'
-                                    )}
-                                >
-                                    {pendingCleanings.length}
-                                </span>
-                            </span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('completed')}
-                            className={cn(
-                                'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors',
-                                activeTab === 'completed'
-                                    ? 'border-green-500 text-green-600 dark:text-green-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-muted-foreground dark:hover:text-foreground dark:hover:border-border'
-                            )}
-                        >
-                            <span className="flex items-center gap-2">
-                                <span className="w-2 h-2 bg-green-500 rounded-full shrink-0" />
-                                Completed
-                                <span
-                                    className={cn(
-                                        'ml-2 py-0.5 px-2.5 rounded-full text-xs',
-                                        activeTab === 'completed'
-                                            ? 'bg-green-100 text-green-600 dark:bg-green-950/50 dark:text-green-300'
-                                            : 'bg-gray-100 text-gray-600 dark:bg-muted dark:text-muted-foreground'
-                                    )}
-                                >
-                                    {completedCleanings.length}
-                                </span>
-                            </span>
-                        </button>
-                    </nav>
-                </div>
-            </div>
-
-            {/* Tab Content */}
-            {activeTab === 'pending' ? (
-                /* Pending Cleanings */
-                <div>
-                    {pendingCleanings.length === 0 ? (
-                        <Card className="border-gray-200 dark:border-border">
-                            <CardContent className="flex flex-col items-center justify-center py-20">
-                                <div className="p-4 bg-gradient-to-br from-green-100 to-emerald-100 dark:from-green-950/40 dark:to-emerald-950/40 rounded-2xl mb-6">
-                                    <CheckCircle className="h-16 w-16 text-green-600 dark:text-green-400" />
-                                </div>
-                                <h2 className="text-xl font-semibold text-gray-900 dark:text-foreground mb-2">
-                                    All cleanings completed! 🎉
-                                </h2>
-                                <p className="text-gray-600 dark:text-muted-foreground">No pending cleanings for this date</p>
-                            </CardContent>
-                        </Card>
-                    ) : (
-                        <div className="space-y-4">
-                            {pendingCleanings.map((reservation) => {
-                                const guestData = conversationsApi.parseGuestData(reservation.guestData);
-                                const guestsData = conversationsApi.parseGuestsData(reservation.guestsData);
-
-                                return (
-                                    <Card key={reservation.id} className="hover:shadow-md transition-shadow border-gray-200 dark:border-border">
-                                        <CardHeader>
-                                            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="flex items-center gap-3 mb-2 flex-wrap">
-                                                        <Badge className={getPlatformColor(reservation.platform)}>
-                                                            {reservation.platform.toUpperCase()}
-                                                        </Badge>
-                                                        <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-950/45 dark:text-yellow-300 border-0">
-                                                            PENDING
-                                                        </Badge>
-                                                        {reservation.code && (
-                                                            <span className="text-sm text-gray-600 dark:text-muted-foreground font-mono">
-                                                                {reservation.code}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <CardTitle className="text-xl mb-1 text-card-foreground">
-                                                        {guestData ? `${guestData.first_name} ${guestData.last_name || ''}`.trim() : 'Unknown Guest'}
-                                                    </CardTitle>
-                                                    
-                                                    {/* Property Name */}
-                                                    <div className="flex items-center gap-2 mb-3">
-                                                        <Home className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                                                        <span className="text-base font-medium text-blue-900 dark:text-blue-300">{getPropertyName(reservation)}</span>
-                                                    </div>
-
-                                                    <CardDescription className="mt-2 text-muted-foreground">
-                                                        <div className="flex items-center gap-4 flex-wrap">
-                                                            <div className="flex items-center gap-1">
-                                                                <Calendar className="h-4 w-4 shrink-0" />
-                                                                <span>Checkout: {formatDate(reservation.checkOut!)} at {formatTime(reservation.checkOut!)}</span>
-                                                            </div>
-                                                            <div className="flex items-center gap-1">
-                                                                <Users className="h-4 w-4 shrink-0" />
-                                                                <span>{guestsData?.total || 1} guests</span>
-                                                            </div>
-                                                        </div>
-                                                    </CardDescription>
-                                                </div>
-                                                <Button
-                                                    onClick={() => handleMarkAsDone(reservation)}
-                                                    disabled={markingDone === reservation.id}
-                                                    className="bg-green-600 hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-500 shrink-0"
-                                                >
-                                                    {markingDone === reservation.id ? (
-                                                        <>
-                                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                                            Marking...
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <CheckCircle className="h-4 w-4 mr-2" />
-                                                            Mark as Done
-                                                        </>
-                                                    )}
-                                                </Button>
-                                            </div>
-                                        </CardHeader>
-                                    </Card>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-            ) : (
-                /* Completed Cleanings */
-                <div>
-                    {completedCleanings.length === 0 ? (
-                        <Card className="border-gray-200 dark:border-border">
-                            <CardContent className="flex flex-col items-center justify-center py-20">
-                                <div className="p-4 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-muted dark:to-muted/80 rounded-2xl mb-6">
-                                    <Sparkles className="h-16 w-16 text-gray-500 dark:text-muted-foreground" />
-                                </div>
-                                <h2 className="text-xl font-semibold text-gray-900 dark:text-foreground mb-2">
-                                    No completed cleanings yet
-                                </h2>
-                                <p className="text-gray-600 dark:text-muted-foreground">
-                                    Cleanings marked as done will appear here
-                                </p>
-                            </CardContent>
-                        </Card>
-                    ) : (
-                        <div className="space-y-4">
-                            {completedCleanings.map((reservation) => {
-                                const guestData = conversationsApi.parseGuestData(reservation.guestData);
-                                const guestsData = conversationsApi.parseGuestsData(reservation.guestsData);
-                                const cleaningRecord = cleanings.find(c => c.reservationId === reservation.id);
-
-                                return (
-                                    <Card key={reservation.id} className="border-green-200 dark:border-green-900/50 bg-green-50/50 dark:bg-green-950/20">
-                                        <CardHeader>
-                                            <div className="flex items-start justify-between gap-4">
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="flex items-center gap-3 mb-2 flex-wrap">
-                                                        <Badge className={getPlatformColor(reservation.platform)}>
-                                                            {reservation.platform.toUpperCase()}
-                                                        </Badge>
-                                                        <Badge className="bg-green-100 text-green-800 dark:bg-green-950/45 dark:text-green-300 border-0">
-                                                            COMPLETED
-                                                        </Badge>
-                                                        {reservation.code && (
-                                                            <span className="text-sm text-gray-600 dark:text-muted-foreground font-mono">
-                                                                {reservation.code}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <CardTitle className="text-xl mb-1 text-card-foreground">
-                                                        {guestData ? `${guestData.first_name} ${guestData.last_name || ''}`.trim() : 'Unknown Guest'}
-                                                    </CardTitle>
-                                                    
-                                                    {/* Property Name */}
-                                                    <div className="flex items-center gap-2 mb-3">
-                                                        <Home className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                                                        <span className="text-base font-medium text-blue-900 dark:text-blue-300">{getPropertyName(reservation)}</span>
-                                                    </div>
-
-                                                    <CardDescription className="mt-2 text-muted-foreground">
-                                                        <div className="flex items-center gap-4 flex-wrap">
-                                                            <div className="flex items-center gap-1">
-                                                                <Calendar className="h-4 w-4 shrink-0" />
-                                                                <span>Checkout: {formatDate(reservation.checkOut!)}</span>
-                                                            </div>
-                                                            <div className="flex items-center gap-1">
-                                                                <Users className="h-4 w-4 shrink-0" />
-                                                                <span>{guestsData?.total || 1} guests</span>
-                                                            </div>
-                                                            {cleaningRecord && (
-                                                                <span className="text-sm text-green-600 dark:text-green-400 font-medium">
-                                                                    ✓ Marked done {formatDate(cleaningRecord.markedDoneAt)}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </CardDescription>
-                                                </div>
-                                                <CheckCircle className="h-8 w-8 text-green-600 dark:text-green-400 shrink-0" />
-                                            </div>
-                                        </CardHeader>
-                                    </Card>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-            )}
+function TaskDrawer({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+  const { data: task, reload } = useLoad<any>(() => opsApi.cleaningTask(id), [id]);
+  const rooms = useMemo(() => [...new Set(((task?.checklist as any[]) ?? []).map((c) => c.room))], [task]);
+  if (!task) return <Drawer open onClose={onClose} title="Loading…"><div className="h-40 animate-pulse rounded-lg bg-gray-50 dark:bg-muted/30" /></Drawer>;
+  const review = async (action: 'approve' | 'reclean') => { await opsApi.reviewCleaning(task.id, action); toast.success(action === 'approve' ? 'Cleaning approved' : 'Re-clean requested'); reload(); onChanged(); };
+  return (
+    <Drawer open onClose={onClose} width="max-w-3xl" title={task.propertyName} subtitle={`${date(task.scheduledFor, true)} · ${task.cleanerName ?? 'Unassigned'} · ${titleCase(task.type)}`}
+      footer={<>
+        <a href={`/clean/${task.uploadToken}`} target="_blank" rel="noreferrer" className="mr-auto inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium hover:bg-gray-50 dark:hover:bg-muted"><ExternalLink className="h-3.5 w-3.5" /> Open cleaner view</a>
+        <CopyButton text={cleanerLink(task.uploadToken)} label="Copy cleaner link" />
+        {['submitted', 'flagged', 'in_progress'].includes(task.status) && <ActionButton onClick={() => review('reclean')}><RotateCcw /> Request re-clean</ActionButton>}
+        {task.status !== 'approved' && <ActionButton variant="default" onClick={() => review('approve')}><CheckCircle2 /> Approve</ActionButton>}
+      </>}>
+      <div className="grid grid-cols-4 gap-3">
+        <Field label="Status"><StatusPill value={task.status} /></Field>
+        <Field label="Guest out">{task.guestName ?? '—'}</Field>
+        <Field label="Next guest">{task.nextGuestName ?? '—'}</Field>
+        <Field label="Pay">{money(task.pay)}</Field>
+      </div>
+      {task.aiSummary && (
+        <div className={`rounded-lg border p-3 text-sm ${task.flagsCount ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200' : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200'}`}>
+          <div className="font-medium">AI inspection</div>
+          <div>{task.aiSummary}</div>
         </div>
-    );
+      )}
+      <div className="space-y-3">
+        {rooms.map((room) => {
+          const items = (task.checklist as any[]).filter((c) => c.room === room);
+          const photos = (task.photos ?? []).filter((p: any) => p.room === room);
+          return (
+            <div key={room} className="rounded-lg border border-gray-200 dark:border-border p-3">
+              <div className="mb-2 flex items-center justify-between"><span className="font-medium text-sm">{room}</span>{photos.some((p: any) => p.aiStatus === 'flag') ? <StatusPill value="flagged" /> : photos.length ? <StatusPill value="approved" label="Pass" /> : <StatusPill value="pending" label="No photo" />}</div>
+              <div className="flex gap-3">
+                {photos.map((p: any) => <img key={p.id} src={p.data ?? p.imageUrl} alt={p.caption ?? room} className="h-24 w-32 rounded-md border object-cover" />)}
+                <ul className="flex-1 space-y-1 text-sm">
+                  {items.map((c) => (
+                    <li key={c.item} className="flex items-center justify-between gap-2">
+                      <span>{c.item}</span>
+                      <span className={`tabular-nums ${c.counted != null && c.counted < c.expected ? 'font-semibold text-red-600' : 'text-gray-500'}`}>{c.counted ?? '–'} / {c.expected}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {photos.flatMap((p: any) => (p.aiFindings ?? []).filter((f: any) => f.expected != null)).map((f: any, i: number) => <p key={i} className="mt-2 text-xs text-red-700 dark:text-red-400">⚠ {f.note}</p>)}
+            </div>
+          );
+        })}
+      </div>
+    </Drawer>
+  );
 }

@@ -96,6 +96,14 @@ export function describeFilters(filters: ChatFilters, options?: ChatFilterOption
     });
   }
 
+  for (const pr of filters.priorities ?? []) {
+    chips.push({
+      key: `priority:${pr}`,
+      label: `Priority: ${pr === 'low' ? 'can wait' : pr}`,
+      next: drop({ priorities: filters.priorities.filter((v) => v !== pr) }),
+    });
+  }
+
   for (const id of filters.assignedTo) {
     const name =
       id === 'unassigned'

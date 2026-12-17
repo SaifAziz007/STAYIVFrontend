@@ -15,12 +15,14 @@ import { assistantApi, AssistantHistoryMessage, AssistantToolCall } from '@/lib/
 import { usePageHeader } from '@/components/layout/page-header-context';
 
 const SUGGESTED_PROMPTS = [
-  { label: 'Reservations this week', prompt: 'How many reservations do I have checking in this week? Show a table.' },
-  { label: 'Early check-ins', prompt: 'Do I have any reservations with early check-in requests? List them.' },
-  { label: 'Guest inquiries', prompt: 'List my most recent guest inquiries with names and dates.' },
-  { label: 'Late checkouts', prompt: 'Show all upcoming reservations with late checkout requests.' },
-  { label: 'Property overview', prompt: 'Give me an overview of all my properties and their knowledge-base completion.' },
-  { label: 'Active reservations', prompt: 'List all my accepted upcoming reservations sorted by check-in date.' },
+  { label: 'Morning briefing', prompt: 'Give me a command-center briefing for today: chats awaiting reply, urgent issues, check-ins and check-outs, cleanings, and anything at risk of a bad review.' },
+  { label: 'Unreplied chats', prompt: 'Which guest chats are waiting for our reply right now? Sort critical ones first and say who is assigned.' },
+  { label: 'Negative review risk', prompt: 'Which current or recent guests are likely to leave a negative review, and what should we do about each?' },
+  { label: 'Revenue this month', prompt: 'How much revenue did we make this month by channel and by property, compared to last month?' },
+  { label: 'Open maintenance', prompt: 'List open maintenance issues by severity with assignee and property. Which are unassigned?' },
+  { label: 'Inquiry follow-ups', prompt: 'Which inquiries should we follow up on today, and what price drop would you suggest for each?' },
+  { label: 'Response times', prompt: 'What is our average first-response time this week, how many late responses, and who on the team is slowest?' },
+  { label: 'Upsell ideas', prompt: 'Find gap nights, early check-in and late checkout upsell opportunities for the next 2 weeks.' },
 ];
 
 const TOOL_LABEL: Record<string, string> = {
@@ -31,6 +33,11 @@ const TOOL_LABEL: Record<string, string> = {
   list_inquiries:    'Listed inquiries',
   get_inquiry:       'Fetched inquiry',
 };
+
+/** Readable label for any of the 48 MCP tools, e.g. draft_review_response → "Draft review response". */
+function toolLabel(name: string) {
+  return TOOL_LABEL[name] ?? name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+}
 
 interface ChatMessage {
   id: string;
@@ -143,7 +150,7 @@ function MarkdownContent({ content }: { content: string }) {
 
 function ToolCallChip({ call, index }: { call: AssistantToolCall; index: number }) {
   const [open, setOpen] = useState(false);
-  const label = TOOL_LABEL[call.name] ?? call.name;
+  const label = toolLabel(call.name);
   const argEntries = Object.entries(call.arguments);
 
   return (
@@ -286,7 +293,7 @@ function EmptyState({ onPrompt, disabled }: { onPrompt: (p: string) => void; dis
 /* ─── Page ───────────────────────────────────────────────────── */
 
 export default function AiAssistantPage() {
-  usePageHeader({ title: 'Ask AI', description: 'Query your live reservations, properties, and guests in natural language' });
+  usePageHeader({ title: 'Ask AI', description: 'Ask anything about StayIV — chats, reservations, reviews, issues, cleaning, devices, money, owners, team — or ask it to draft and do things' });
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -346,6 +353,18 @@ export default function AiAssistantPage() {
       setTimeout(() => textareaRef.current?.focus(), 50);
     }
   }, [loading, buildHistory]);
+
+  // Deep link from the command palette: /ai-assistant?q=...
+  const askedFromUrl = useRef(false);
+  useEffect(() => {
+    if (askedFromUrl.current) return;
+    askedFromUrl.current = true;
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) {
+      window.history.replaceState(null, '', window.location.pathname);
+      void sendMessage(q);
+    }
+  }, [sendMessage]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {

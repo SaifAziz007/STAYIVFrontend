@@ -9,6 +9,9 @@ export interface User {
   adminId: string | null;
   isActive: boolean;
   permissions: Record<string, boolean>;
+  /** Demo workspace: sample data, outbound actions are simulated. */
+  isDemo?: boolean;
+  jobTitle?: string | null;
 }
 
 export interface AuthResponse {

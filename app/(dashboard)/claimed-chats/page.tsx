@@ -13,6 +13,8 @@ import { ImageGalleryModal } from '@/components/image-gallery-modal';
 import { cn } from '@/lib/utils';
 import { isSameDay } from 'date-fns';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { ClaimDrawer } from '@/components/ops/ai-actions';
+import { Sparkles } from 'lucide-react';
 import { resolvePropertyNameFromRecord } from '@/lib/reservation-property-display';
 
 export default function ClaimedChatsPage() {
@@ -26,6 +28,7 @@ export default function ClaimedChatsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'resolved' | 'closed'>('all');
   const [selectedDueDate, setSelectedDueDate] = useState<Date | null>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [aiClaim, setAiClaim] = useState<ClaimedChat | null>(null);
 
   useEffect(() => {
     loadClaimedChats();
@@ -206,6 +209,7 @@ export default function ClaimedChatsPage() {
 
   return (
     <div className="max-w-7xl mx-auto">
+      {aiClaim && <ClaimDrawer reservationId={aiClaim.reservationId} title={`Claim · ${aiClaim.guestName} · ${aiClaim.propertyName ?? ''}`} onClose={() => setAiClaim(null)} onDone={loadClaimedChats} />}
       {/* Status Filter Tabs — single bottom border; tabs use transparent bg so the line stays continuous */}
       <div className="mb-6">
         <div className="border-b border-gray-200 dark:border-border">
@@ -462,6 +466,9 @@ export default function ClaimedChatsPage() {
                       <option value="resolved">Resolved</option>
                       <option value="closed">Closed</option>
                     </select>
+                    <Button variant="outline" size="sm" onClick={() => setAiClaim(chat)}>
+                      <Sparkles className="h-4 w-4" /> AI claim
+                    </Button>
                     <Button
                       variant="ghost"
                       size="sm"

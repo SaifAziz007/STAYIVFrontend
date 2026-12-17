@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +9,7 @@ import { Loader2, DollarSign, Calendar, Users, Home, Trash2 } from 'lucide-react
 import { pendingPaymentsApi, type PendingPayment } from '@/lib/pending-payments-api';
 import { useToast } from '@/hooks/use-toast';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { ScanChatsButton } from '@/components/ops/ai-actions';
 
 type PaymentStatusTab = 'pending' | 'closed';
 
@@ -107,9 +108,12 @@ export default function PendingPaymentsPage() {
     }
   };
 
+  const scanAction = useMemo(() => <ScanChatsButton onDone={() => void loadPayments(statusTab)} />, [loadPayments, statusTab]);
+
   usePageHeader({
     title: statusTab === 'pending' ? 'Pending Payments' : 'Closed Payments',
-    description: 'Track deposits and refunds for guest reservations',
+    description: 'Deposits, fees and refunds — logged by your team or detected by AI in guest chats',
+    actions: scanAction,
   });
 
   const emptyTitle =

@@ -10,8 +10,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { authApi } from '@/lib/auth';
+import { homeFor } from '@/lib/navigation';
 import { AxiosError } from 'axios';
 import { loginSchema, LoginFormData } from '@/lib/validations/auth.schema';
+
+const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL || 'demo@stayiv.app';
+const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || 'StayIV-Demo-2026';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,7 +36,7 @@ export default function LoginPage() {
       setError('');
       const response = await authApi.login(data);
       authApi.saveAuth(response);
-      router.push('/dashboard');
+      router.push(homeFor(response.user));
     } catch (err: unknown) {
       const ax = err as AxiosError<{ message?: string | string[] }>;
       const status = ax.response?.status;
@@ -96,6 +100,24 @@ export default function LoginPage() {
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Signing in...' : 'Sign In'}
             </Button>
+
+            <div className="relative py-1 text-center text-xs text-gray-400">
+              <span className="relative z-10 bg-white dark:bg-card px-2">or</span>
+              <div className="absolute inset-x-0 top-1/2 border-t border-gray-200 dark:border-border" />
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={loading}
+              onClick={() => onSubmit({ email: DEMO_EMAIL, password: DEMO_PASSWORD })}
+            >
+              Explore the demo workspace
+            </Button>
+            <p className="text-center text-xs text-gray-500 dark:text-muted-foreground">
+              40 sample properties with live-looking data. Nothing you do there reaches a real guest.
+            </p>
 
             <p className="text-center text-sm text-gray-600 dark:text-muted-foreground">
               Don&apos;t have an account?{' '}

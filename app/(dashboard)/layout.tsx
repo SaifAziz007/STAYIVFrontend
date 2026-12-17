@@ -7,6 +7,10 @@ import { getRequiredScreenForPath } from '@/lib/route-permissions';
 import Header from '@/components/layout/Header';
 import Sidebar from '@/components/layout/Sidebar';
 import { PageHeaderProvider } from '@/components/layout/page-header-context';
+import SectionTabs from '@/components/layout/SectionTabs';
+import DemoBanner from '@/components/layout/DemoBanner';
+import CommandPalette from '@/components/layout/CommandPalette';
+import { homeFor } from '@/lib/navigation';
 import { Toaster } from 'sonner';
 
 export default function DashboardLayout({
@@ -43,7 +47,8 @@ export default function DashboardLayout({
     }
     const screen = getRequiredScreenForPath(pathname);
     if (screen && !canViewScreen(user, screen)) {
-      router.replace('/dashboard');
+      const home = homeFor(user);
+      router.replace(home === pathname ? '/team-chat' : home);
     }
   }, [pathname, router]);
 
@@ -53,9 +58,7 @@ export default function DashboardLayout({
     }
     const user = authApi.getUser();
     if (!user) return;
-    if (user.permissions && Object.keys(user.permissions).length > 0) {
-      return;
-    }
+    // Refresh once per load so new fields (isDemo, permissions) reach older sessions.
     authApi
       .me()
       .then(({ user: fresh }) => {
@@ -74,8 +77,11 @@ export default function DashboardLayout({
         <main
           className={`${sidebarCollapsed ? 'ml-16' : 'ml-64'} mt-16 min-h-[calc(100vh-4rem)] bg-background p-8 transition-[margin] duration-200`}
         >
+          <DemoBanner />
+          <SectionTabs />
           {children}
         </main>
+        <CommandPalette />
         <Toaster position="top-right" richColors />
       </div>
     </PageHeaderProvider>

@@ -250,6 +250,8 @@ async getReservationsByCheckout(date: string): Promise<ReservationConversation[]
       // Stay status and "now"-relative buckets are resolved against the
       // viewer's clock, so the server is told what "now" means.
       params.now = new Date().toISOString();
+      // The URL omits the default sort; the server's default differs, so always send it.
+      if ((filters as ChatFilters).sort) params.sort = (filters as ChatFilters).sort;
     }
 
     const response = await apiClient.get('/conversations', { params });
