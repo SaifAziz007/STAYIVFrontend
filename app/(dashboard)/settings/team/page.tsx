@@ -22,32 +22,14 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { authApi } from '@/lib/auth';
+import { toast } from 'sonner';
+import { errorMessage } from '@/lib/ops-api';
 import { usersApi, type ManagedUser } from '@/lib/users-api';
 import { createUserSchema, type CreateUserFormData } from '@/lib/validations/auth.schema';
-import type { AppScreenKey } from '@/lib/route-permissions';
-import {
-  CHAT_SUB_SCREEN_KEYS,
-  CHAT_SUB_SCREEN_LABELS,
-} from '@/lib/chat-action-permissions';
+import { AccessDrawer } from '@/components/team/access-drawer';
+import { accessSummary } from '@/lib/access';
 import { Loader2, Trash2, Users } from 'lucide-react';
 import { usePageHeader } from '@/components/layout/page-header-context';
-
-type ScreenRow = { key: AppScreenKey; label: string };
-
-/** Top-level rows (Chats sub-rights are nested under CONVERSATIONS). */
-const STANDALONE_SCREENS: ScreenRow[] = [
-  { key: 'DASHBOARD', label: 'Dashboard' },
-  { key: 'PROPERTIES', label: 'Properties' },
-  { key: 'PROPERTY_SHEETS', label: 'Property sheets' },
-  { key: 'CONVERSATIONS', label: 'Chats / conversations' },
-  { key: 'CLEANING', label: 'Cleaning' },
-  { key: 'RESERVATIONS', label: 'Reservations' },
-  { key: 'INQUIRIES', label: 'Inquiries' },
-  { key: 'REVIEWS', label: 'Reviews' },
-  { key: 'AI_KNOWLEDGE_BASE', label: 'AI chat / knowledge base' },
-  { key: 'HOSPITABLE_INTEGRATION', label: 'Settings (Integrations)' },
-  { key: 'USER_MANAGEMENT', label: 'Team (user management)' },
-];
 
 export default function TeamSettingsPage() {
   const router = useRouter();
@@ -55,8 +37,6 @@ export default function TeamSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [permUser, setPermUser] = useState<ManagedUser | null>(null);
-  const [permDraft, setPermDraft] = useState<Record<string, boolean>>({});
-  const [savingPerm, setSavingPerm] = useState(false);
   const [creating, setCreating] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
@@ -90,57 +70,17 @@ export default function TeamSettingsPage() {
     load();
   }, [router, load]);
 
-  const openPermissions = (u: ManagedUser) => {
-    setPermUser(u);
-    const draft: Record<string, boolean> = {};
-    for (const row of STANDALONE_SCREENS) {
-      draft[row.key] = u.permissions?.[row.key] === true;
-    }
-    for (const key of CHAT_SUB_SCREEN_KEYS) {
-      draft[key] = u.permissions?.[key] === true;
-    }
-    draft.USER_MANAGEMENT = false;
-    setPermDraft(draft);
-  };
-
-  const setConversations = (checked: boolean) => {
-    setPermDraft((d) => {
-      const next: Record<string, boolean> = { ...d, CONVERSATIONS: checked };
-      if (!checked) {
-        for (const key of CHAT_SUB_SCREEN_KEYS) {
-          next[key] = false;
-        }
-      }
-      return next;
-    });
-  };
-
-  const savePermissions = async () => {
-    if (!permUser) return;
-    setSavingPerm(true);
-    try {
-      const next = { ...permDraft };
-      next.USER_MANAGEMENT = false;
-      if (!next.CONVERSATIONS) {
-        for (const key of CHAT_SUB_SCREEN_KEYS) {
-          next[key] = false;
-        }
-      }
-      await usersApi.updatePermissions(permUser.id, next);
-      setPermUser(null);
-      await load();
-    } finally {
-      setSavingPerm(false);
-    }
-  };
-
   const onCreate = async (data: CreateUserFormData) => {
     setCreating(true);
     try {
-      await usersApi.create(data);
+      const made = await usersApi.create(data);
       reset();
       setCreateOpen(false);
+      // A new person starts with almost nothing open, so choose that right away.
+      setPermUser(made);
       await load();
+    } catch (e) {
+      toast.error(errorMessage(e, 'The user was not created.'));
     } finally {
       setCreating(false);
     }
@@ -166,8 +106,6 @@ export default function TeamSettingsPage() {
     }
   };
 
-  const conversationsOn = permDraft.CONVERSATIONS === true;
-
   const teamHeaderActions = useMemo(
     () => (
       <Button type="button" onClick={() => setCreateOpen(true)}>
@@ -179,7 +117,7 @@ export default function TeamSettingsPage() {
 
   usePageHeader({
     title: 'Team',
-    description: 'Create users and assign which screens they can open.',
+    description: 'Create users and choose which tabs and sub-tabs each of them can open.',
     actions: teamHeaderActions,
   });
 
@@ -204,6 +142,7 @@ export default function TeamSettingsPage() {
                   <tr className="border-b border-gray-200 dark:border-border text-left text-gray-600 dark:text-muted-foreground">
                     <th className="pb-2 pr-4">Name</th>
                     <th className="pb-2 pr-4">Email</th>
+                    <th className="pb-2 pr-4">Access</th>
                     <th className="pb-2 pr-4">Status</th>
                     <th className="pb-2 text-right">Actions</th>
                   </tr>
@@ -213,6 +152,7 @@ export default function TeamSettingsPage() {
                     <tr key={u.id} className="border-b border-gray-100 dark:border-border">
                       <td className="py-3 pr-4 font-medium text-foreground">{u.name}</td>
                       <td className="py-3 pr-4 text-gray-700 dark:text-muted-foreground">{u.email}</td>
+                      <td className="py-3 pr-4 text-gray-700 dark:text-muted-foreground">{accessSummary(u)}</td>
                       <td className="py-3 pr-4">
                         <label className="inline-flex items-center gap-2 cursor-pointer text-foreground">
                           <input
@@ -229,9 +169,9 @@ export default function TeamSettingsPage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => openPermissions(u)}
+                          onClick={() => setPermUser(u)}
                         >
-                          Permissions
+                          Choose access
                         </Button>
                         <Button
                           type="button"
@@ -291,92 +231,16 @@ export default function TeamSettingsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!permUser} onOpenChange={(o) => !o && setPermUser(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Screen access — {permUser?.name}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            {STANDALONE_SCREENS.map(({ key, label }) => {
-              if (key === 'CONVERSATIONS') {
-                return (
-                  <div key={key} className="rounded-lg border border-gray-200 dark:border-border overflow-hidden">
-                    <label className="flex items-center justify-between gap-4 px-3 py-2 bg-gray-50/80 dark:bg-muted/60">
-                      <span className="text-sm font-medium text-gray-900 dark:text-foreground">{label}</span>
-                      <input
-                        type="checkbox"
-                        checked={permDraft.CONVERSATIONS === true}
-                        onChange={(e) => setConversations(e.target.checked)}
-                        className="rounded border-gray-300 dark:border-border dark:bg-background shrink-0"
-                      />
-                    </label>
-                    <div className="px-3 py-2 space-y-2 border-t border-gray-200 dark:border-border bg-card">
-                      <p className="text-xs text-gray-500 dark:text-muted-foreground mb-1">
-                        Actions on reservation cards (only if Chats is enabled)
-                      </p>
-                      {CHAT_SUB_SCREEN_KEYS.map((subKey) => (
-                        <label
-                          key={subKey}
-                          className={`flex items-center justify-between gap-4 rounded-md border border-gray-200 dark:border-border px-3 py-2 pl-4 ${
-                            !conversationsOn ? 'opacity-50' : ''
-                          }`}
-                        >
-                          <span className="text-sm text-gray-700 dark:text-muted-foreground">
-                            {CHAT_SUB_SCREEN_LABELS[subKey]}
-                          </span>
-                          <input
-                            type="checkbox"
-                            disabled={!conversationsOn}
-                            checked={permDraft[subKey] === true}
-                            onChange={(e) =>
-                              setPermDraft((d) => ({
-                                ...d,
-                                [subKey]: e.target.checked,
-                              }))
-                            }
-                            className="rounded border-gray-300 dark:border-border dark:bg-background shrink-0"
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <label
-                  key={key}
-                  className={`flex items-center justify-between gap-4 rounded-lg border border-gray-200 dark:border-border px-3 py-2 ${
-                    key === 'USER_MANAGEMENT' ? 'opacity-50' : ''
-                  }`}
-                >
-                  <span className="text-sm text-gray-800 dark:text-foreground">{label}</span>
-                  <input
-                    type="checkbox"
-                    disabled={key === 'USER_MANAGEMENT'}
-                    checked={permDraft[key] === true}
-                    onChange={(e) =>
-                      setPermDraft((d) => ({
-                        ...d,
-                        [key]: e.target.checked,
-                      }))
-                    }
-                    className="rounded border-gray-300 dark:border-border dark:bg-background shrink-0"
-                  />
-                </label>
-              );
-            })}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setPermUser(null)}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={savePermissions} disabled={savingPerm}>
-              {savingPerm ? 'Saving…' : 'Save'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {permUser ? (
+        <AccessDrawer
+          person={permUser}
+          onClose={() => setPermUser(null)}
+          onSaved={() => {
+            setPermUser(null);
+            void load();
+          }}
+        />
+      ) : null}
 
       <Dialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
         <DialogContent className="sm:max-w-md">

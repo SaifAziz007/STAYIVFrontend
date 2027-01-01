@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Sparkles, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { AddButton } from '@/components/ops/add-entry';
 import { opsApi } from '@/lib/ops-api';
 import { ActionButton, CopyButton, DataTable, Drawer, Field, FilterBar, Panel, StatCard, StatusPill, Tabs, TextArea } from '@/components/ops/ui';
 import { BarList } from '@/components/ops/charts';
@@ -16,8 +17,9 @@ type Review = Record<string, any>;
 const stars = (n: number) => `${'★'.repeat(Math.round(n))}${'☆'.repeat(5 - Math.round(n))}`;
 
 export default function ReviewTrackerPage() {
-  usePageHeader({ title: 'Review tracker', description: 'Live negative reviews, guests at risk of leaving one, and how to resolve each' });
   const { data, loading, reload } = useLoad<any>(() => opsApi.reviewTracker(), []);
+  const actions = useMemo(() => <AddButton kind="review" onAdded={reload} />, [reload]);
+  usePageHeader({ title: 'Review tracker', description: 'Live negative reviews, guests at risk of leaving one, and how to resolve each', actions });
   const [tab, setTab] = useState<'reviews' | 'risk' | 'property'>('reviews');
   const [open, setOpen] = useState<Review | null>(null);
   const [filters, setFilters] = useState({ rating: '', status: '', platform: '', property: '' });

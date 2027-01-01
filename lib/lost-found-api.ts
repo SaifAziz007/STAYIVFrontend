@@ -32,6 +32,8 @@ export interface LostAndFound {
   arrivalDate?: string;
   departureDate?: string;
   description?: string;
+  itemName?: string | null;
+  location?: string | null;
 }
 
 export const lostAndFoundApi = {

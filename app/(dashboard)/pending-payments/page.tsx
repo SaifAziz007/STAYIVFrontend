@@ -9,6 +9,7 @@ import { Loader2, DollarSign, Calendar, Users, Home, Trash2 } from 'lucide-react
 import { pendingPaymentsApi, type PendingPayment } from '@/lib/pending-payments-api';
 import { useToast } from '@/hooks/use-toast';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { AddButton } from '@/components/ops/add-entry';
 import { WorkBar } from '@/components/teamwork/work-bar';
 import { ScanChatsButton } from '@/components/ops/ai-actions';
 
@@ -109,7 +110,12 @@ export default function PendingPaymentsPage() {
     }
   };
 
-  const scanAction = useMemo(() => <ScanChatsButton onDone={() => void loadPayments(statusTab)} />, [loadPayments, statusTab]);
+  const scanAction = useMemo(() => (
+    <div className="flex flex-wrap items-center gap-3">
+      <ScanChatsButton onDone={() => void loadPayments(statusTab)} />
+      <AddButton kind="payment" onAdded={() => void loadPayments(statusTab)} />
+    </div>
+  ), [loadPayments, statusTab]);
 
   usePageHeader({
     title: statusTab === 'pending' ? 'Pending Payments' : 'Closed Payments',
@@ -168,7 +174,7 @@ export default function PendingPaymentsPage() {
                           ? 'bg-green-100 text-green-800 border-green-200 dark:bg-green-950/45 dark:text-green-300 dark:border-green-800/60' 
                           : 'bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/45 dark:text-orange-300 dark:border-orange-800/60'}
                       >
-                        {payment.paymentType.toUpperCase()}
+                        {payment.paymentType.replace(/_/g, ' ').toUpperCase()}
                       </Badge>
                       <Badge 
                         className={payment.status === 'pending' 
@@ -193,13 +199,16 @@ export default function PendingPaymentsPage() {
                           <span className="font-mono text-xs">{payment.reservationCode}</span>
                         </div>
                       )}
-                      <div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
-                        <Calendar className="h-4 w-4 text-gray-500 dark:text-muted-foreground shrink-0" />
-                        <span>
-                          {formatStayDate(payment.checkInDate)} – {formatStayDate(payment.checkOutDate)}
-                        </span>
-                      </div>
-                      {payment.numberOfGuests && (
+                      {(payment.checkInDate || payment.checkOutDate) && (
+                        <div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
+                          <Calendar className="h-4 w-4 text-gray-500 dark:text-muted-foreground shrink-0" />
+                          <span>
+                            {formatStayDate(payment.checkInDate)} – {formatStayDate(payment.checkOutDate)}
+                          </span>
+                        </div>
+                      )}
+                      {payment.dueAt && <span className="font-medium text-foreground">Due {formatStayDate(payment.dueAt)}</span>}
+                      {!!payment.numberOfGuests && (
                         <div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
                           <Users className="h-4 w-4 text-gray-500 dark:text-muted-foreground shrink-0" />
                           <span>{payment.numberOfGuests} guests</span>

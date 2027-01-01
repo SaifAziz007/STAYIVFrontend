@@ -9,6 +9,8 @@ import { AlertTriangle, Loader2, AlertCircle, Calendar, Users, Trash2 } from 'lu
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { AddButton } from '@/components/ops/add-entry';
+import { StayLine } from '@/components/ops/stay-line';
 import { resolvePropertyNameFromRecord } from '@/lib/reservation-property-display';
 
 export default function ReviewRemovalPage() {
@@ -127,12 +129,15 @@ export default function ReviewRemovalPage() {
   const reviewRemovalHeaderActions = useMemo(() => {
     if (loading) return null;
     return (
+      <div className="flex flex-wrap items-center gap-3">
+      <AddButton kind="removal" onAdded={loadReviewRemovals} />
       <div className="flex flex-wrap items-center gap-3 px-4 py-2 bg-orange-50 dark:bg-orange-950/40 rounded-lg border border-orange-200 dark:border-orange-800/60 max-w-full">
         <AlertTriangle className="h-5 w-5 text-orange-600 dark:text-orange-400 shrink-0" />
         <span className="text-2xl font-bold text-gray-900 dark:text-foreground">{filteredReviewRemovals.length}</span>
         <span className="text-gray-600 dark:text-muted-foreground text-sm font-medium">
           {statusFilter === 'all' ? 'Total Entries' : `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)} Entries`}
         </span>
+      </div>
       </div>
     );
   }, [loading, filteredReviewRemovals.length, statusFilter]);
@@ -309,16 +314,7 @@ export default function ReviewRemovalPage() {
                     <CardTitle className="text-xl text-card-foreground">{item.guestName}</CardTitle>
                     <CardDescription className="mt-2 text-muted-foreground">
                       <div className="flex items-center gap-4 flex-wrap">
-                        <div className="flex items-center gap-1">
-                          <Calendar className="h-4 w-4" />
-                          <span>
-                            {formatDate(item.arrivalDate)} - {formatDate(item.departureDate)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Users className="h-4 w-4" />
-                          <span>{item.numberOfGuests} guests</span>
-                        </div>
+                        <StayLine from={item.arrivalDate} to={item.departureDate} guests={item.numberOfGuests} />
                         {propertyLabel && (
                           <span className="text-sm">📍 {propertyLabel}</span>
                         )}
@@ -370,6 +366,12 @@ export default function ReviewRemovalPage() {
                   )}
 
                   {/* Notes */}
+                  {(item.reviewText || item.policyBasis) && (
+                    <div className="bg-gray-50 dark:bg-muted rounded-lg p-4 text-sm text-gray-700 dark:text-neutral-300">
+                      {item.reviewText && <p>{item.rating ? `${item.rating} stars: ` : ''}“{item.reviewText}”</p>}
+                      {item.policyBasis && <p className="mt-1"><span className="font-medium text-foreground">Why it should go:</span> {item.policyBasis}</p>}
+                    </div>
+                  )}
                   {item.notes && (
                     <div className="bg-orange-50 dark:bg-orange-950/35 rounded-lg p-4 border border-orange-100/80 dark:border-orange-900/50">
                       <h4 className="text-sm font-semibold text-gray-900 dark:text-foreground mb-2">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -8,6 +8,7 @@ import { Loader2, Upload, Calendar, Users, Home, Trash2, Download, File } from '
 import { formCollectionApi, type FormCollection } from '@/lib/form-collection-api';
 import { useToast } from '@/hooks/use-toast';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { AddButton } from '@/components/ops/add-entry';
 
 function formatStayDate(value?: string): string {
   if (!value) return '—';
@@ -82,9 +83,13 @@ export default function FormCollectionPage() {
     return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
   };
 
+  // loadForms only sets state, so the first one keeps working.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const actions = useMemo(() => <AddButton kind="file" onAdded={() => void loadForms()} />, []);
   usePageHeader({
     title: 'Form Collection',
     description: 'Documents and forms collected from guest reservations',
+    actions,
   });
 
   if (loading) {
@@ -143,13 +148,13 @@ export default function FormCollectionPage() {
                           <span className="font-mono text-xs">{form.reservationCode}</span>
                         </div>
                       )}
-                      <div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
+                      {(form.checkInDate || form.checkOutDate) && (<div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
                         <Calendar className="h-4 w-4 text-gray-500 dark:text-muted-foreground shrink-0" />
                         <span>
                           {formatStayDate(form.checkInDate)} – {formatStayDate(form.checkOutDate)}
                         </span>
-                      </div>
-                      {form.numberOfGuests && (
+                      </div>)}
+                      {!!form.numberOfGuests && (
                         <div className="flex items-center gap-1.5 text-gray-600 dark:text-muted-foreground">
                           <Users className="h-4 w-4 text-gray-500 dark:text-muted-foreground shrink-0" />
                           <span>{form.numberOfGuests} guests</span>

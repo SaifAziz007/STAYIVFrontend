@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarDays,
   CalendarRange,
+  CircleHelp,
   Calculator,
   Cpu,
   Gift,
@@ -17,6 +18,7 @@ import {
   Sparkles,
   SprayCan,
   Star,
+  TableProperties,
   Target,
   Tv,
   UserCog,
@@ -67,7 +69,7 @@ export const NAV: NavGroup[] = [
         tabs: [
           { name: 'Today', href: '/dashboard', screen: 'DASHBOARD', keywords: 'dashboard kpi metrics alerts response time' },
           { name: 'Analytics', href: '/analytics', screen: 'ANALYTICS', keywords: 'revenue occupancy adr revpar charts reports' },
-          { name: 'AI insights', href: '/insights', screen: 'CONVERSATIONS', keywords: 'refund requests complaints troubleshooting detected' },
+          { name: 'AI insights', href: '/insights', screen: 'INSIGHTS', keywords: 'refund requests complaints troubleshooting detected' },
         ],
       },
       {
@@ -77,24 +79,30 @@ export const NAV: NavGroup[] = [
         tabs: [{ name: 'For you', href: '/for-you', keywords: 'approve decline assign tasks notes waiting requests' }],
       },
       {
+        name: 'Trackers',
+        icon: TableProperties,
+        description: 'Your own lists with reminders',
+        tabs: [{ name: 'Trackers', href: '/trackers', screen: 'TRACKERS', keywords: 'list lists slack excel spreadsheet table board tasks due date reminders custom columns' }],
+      },
+      {
         name: 'Calendar',
         icon: CalendarRange,
         description: 'Every home and booking by day',
-        tabs: [{ name: 'Calendar', href: '/calendar', screen: 'RESERVATIONS', keywords: 'availability free empty blocked prices turnover arrivals departures' }],
+        tabs: [{ name: 'Calendar', href: '/calendar', screen: 'CALENDAR', keywords: 'availability free empty blocked prices turnover arrivals departures' }],
       },
       {
         name: 'Map',
         icon: MapPinned,
         description: 'Where the homes are and what is nearby',
-        tabs: [{ name: 'Map', href: '/map', screen: 'PROPERTIES', keywords: 'google maps location nearby restaurants hospital pharmacy distance pins' }],
+        tabs: [{ name: 'Map', href: '/map', screen: 'MAP', keywords: 'google maps location nearby restaurants hospital pharmacy distance pins' }],
       },
       {
         name: 'Knowledge hub',
         icon: BookOpenCheck,
         description: 'Team rules that stand above every home',
         tabs: [
-          { name: 'Team rules', href: '/knowledge', keywords: 'sop policy policies pets refunds truth procedures' },
-          { name: 'Flagged replies', href: '/knowledge/flags', screen: 'CONVERSATIONS', keywords: 'ai check wrong answers broken rules' },
+          { name: 'Team rules', href: '/knowledge', screen: 'TEAM_RULES', keywords: 'sop policy policies pets refunds truth procedures' },
+          { name: 'Flagged replies', href: '/knowledge/flags', screen: 'RULE_FLAGS', keywords: 'ai check wrong answers broken rules' },
           { name: 'Ask about a home', href: '/ai-chat', screen: 'AI_KNOWLEDGE_BASE', keywords: 'knowledge chat property' },
         ],
       },
@@ -102,7 +110,13 @@ export const NAV: NavGroup[] = [
         name: 'Ask AI',
         icon: Bot,
         description: 'Ask anything about your business',
-        tabs: [{ name: 'Ask AI', href: '/ai-assistant', keywords: 'assistant question chatgpt mcp' }],
+        tabs: [{ name: 'Ask AI', href: '/ai-assistant', screen: 'ASK_AI', keywords: 'assistant question chatgpt mcp' }],
+      },
+      {
+        name: 'Guide',
+        icon: CircleHelp,
+        description: 'How each page works, with pictures',
+        tabs: [{ name: 'Guide', href: '/guide', keywords: 'help manual how to user guide support training instructions' }],
       },
     ],
   },
@@ -124,7 +138,7 @@ export const NAV: NavGroup[] = [
         description: 'Bookings, guests and segments',
         tabs: [
           { name: 'Reservations', href: '/reservations', screen: 'RESERVATIONS', keywords: 'bookings stays' },
-          { name: 'Guests & segments', href: '/reservations/guests', screen: 'RESERVATIONS', keywords: 'returning corporate export csv bulk outreach marketing' },
+          { name: 'Guests & segments', href: '/reservations/guests', screen: 'GUEST_LIST', keywords: 'returning corporate export csv bulk outreach marketing' },
         ],
       },
       {
@@ -132,7 +146,7 @@ export const NAV: NavGroup[] = [
         icon: Inbox,
         description: 'Leads from OTAs and follow-ups',
         tabs: [
-          { name: 'Follow-ups', href: '/inquiries/follow-ups', screen: 'INQUIRIES', keywords: 'price drop pipeline' },
+          { name: 'Follow-ups', href: '/inquiries/follow-ups', screen: 'FOLLOW_UPS', keywords: 'price drop pipeline' },
           { name: 'All inquiries', href: '/inquiries', screen: 'INQUIRIES' },
         ],
       },
@@ -142,7 +156,7 @@ export const NAV: NavGroup[] = [
         description: 'Ratings, responses and removals',
         tabs: [
           { name: 'Tracker', href: '/reviews/tracker', screen: 'REVIEWS', keywords: 'negative at risk respond' },
-          { name: 'By property', href: '/reviews', screen: 'REVIEWS' },
+          { name: 'By property', href: '/reviews', screen: 'REVIEWS_BY_PROPERTY' },
           { name: 'Removal requests', href: '/review-removal', screen: 'REVIEW_REMOVAL', keywords: 'ota policy remove' },
         ],
       },
@@ -152,9 +166,9 @@ export const NAV: NavGroup[] = [
         description: 'Portals, add-ons, forms and TV screens',
         tabs: [
           { name: 'Guest portals', href: '/guest-experience', screen: 'GUEST_EXPERIENCE', keywords: 'check-in instructions guidebook' },
-          { name: 'Add-on orders', href: '/guest-experience/orders', screen: 'GUEST_EXPERIENCE', keywords: 'stripe early check-in late checkout payments' },
-          { name: 'TV screens', href: '/guest-experience/tv', screen: 'GUEST_EXPERIENCE', keywords: 'welcome smart tv' },
-          { name: 'Forms', href: '/form-collection/templates', screen: 'FORM_COLLECTION', keywords: 'rental agreement waiver signed' },
+          { name: 'Add-on orders', href: '/guest-experience/orders', screen: 'PORTAL_ORDERS', keywords: 'stripe early check-in late checkout payments' },
+          { name: 'TV screens', href: '/guest-experience/tv', screen: 'TV_SCREENS', keywords: 'welcome smart tv' },
+          { name: 'Forms', href: '/form-collection/templates', screen: 'FORM_TEMPLATES', keywords: 'rental agreement waiver signed' },
           { name: 'Uploaded files', href: '/form-collection', screen: 'FORM_COLLECTION' },
         ],
       },
@@ -164,8 +178,8 @@ export const NAV: NavGroup[] = [
         description: 'Gap nights, early/late, add-ons, partners',
         tabs: [
           { name: 'Opportunities', href: '/upsells', screen: 'UPSELLS', keywords: 'gap night early check-in late checkout' },
-          { name: 'Products', href: '/upsells/products', screen: 'UPSELLS' },
-          { name: 'Partners', href: '/upsells/partners', screen: 'UPSELLS', keywords: 'restaurants tours commission' },
+          { name: 'Products', href: '/upsells/products', screen: 'UPSELL_PRODUCTS' },
+          { name: 'Partners', href: '/upsells/partners', screen: 'PARTNERS', keywords: 'restaurants tours commission' },
         ],
       },
     ],
@@ -189,7 +203,7 @@ export const NAV: NavGroup[] = [
         description: 'Turnovers and AI photo inspections',
         tabs: [
           { name: 'Turnovers', href: '/cleaning', screen: 'CLEANING', keywords: 'cleaner upload photos inspection towels' },
-          { name: 'Cleaning log', href: '/cleaning/log', screen: 'CLEANING' },
+          { name: 'Cleaning log', href: '/cleaning/log', screen: 'CLEANING_LOG' },
         ],
       },
       {
@@ -198,7 +212,7 @@ export const NAV: NavGroup[] = [
         description: 'Listings, property sheets and supplies',
         tabs: [
           { name: 'Properties', href: '/properties', screen: 'PROPERTIES', keywords: 'listings property sheet', match: ['/property-sheet'] },
-          { name: 'Supplies', href: '/properties/supplies', screen: 'PROPERTIES', keywords: 'amazon reorder' },
+          { name: 'Supplies', href: '/properties/supplies', screen: 'SUPPLIES', keywords: 'amazon reorder' },
         ],
       },
       {
@@ -207,8 +221,8 @@ export const NAV: NavGroup[] = [
         description: 'Locks, cameras, sensors, thermostats',
         tabs: [
           { name: 'Devices', href: '/devices', screen: 'DEVICES', keywords: 'locks battery cameras noise' },
-          { name: 'Access codes', href: '/devices/codes', screen: 'DEVICES', keywords: 'door code' },
-          { name: 'Integrations', href: '/devices/integrations', screen: 'DEVICES', keywords: 'august schlage ring minut' },
+          { name: 'Access codes', href: '/devices/codes', screen: 'ACCESS_CODES', keywords: 'door code' },
+          { name: 'Integrations', href: '/devices/integrations', screen: 'DEVICE_INTEGRATIONS', keywords: 'august schlage ring minut' },
         ],
       },
     ],
@@ -222,12 +236,12 @@ export const NAV: NavGroup[] = [
         description: 'Books, bills, bank and owner money',
         tabs: [
           { name: 'Overview', href: '/accounting', screen: 'ACCOUNTING', keywords: 'profit net fees' },
-          { name: 'Transactions', href: '/accounting/transactions', screen: 'ACCOUNTING', keywords: 'ledger entries book' },
-          { name: 'Bills', href: '/accounting/bills', screen: 'ACCOUNTING', keywords: 'invoices receipts vendors expenses pay cleaners' },
-          { name: 'Bank', href: '/accounting/bank', screen: 'ACCOUNTING', keywords: 'reconcile statement payouts match import' },
-          { name: 'Owners', href: '/accounting/owners', screen: 'ACCOUNTING', keywords: 'owner statements payout management fee balance' },
-          { name: 'Reports', href: '/accounting/reports', screen: 'ACCOUNTING', keywords: 'profit loss balance sheet cash flow taxes trial' },
-          { name: 'Month close', href: '/accounting/close', screen: 'ACCOUNTING', keywords: 'lock checklist history settings' },
+          { name: 'Transactions', href: '/accounting/transactions', screen: 'ACCOUNTING_TRANSACTIONS', keywords: 'ledger entries book' },
+          { name: 'Bills', href: '/accounting/bills', screen: 'ACCOUNTING_BILLS', keywords: 'invoices receipts vendors expenses pay cleaners' },
+          { name: 'Bank', href: '/accounting/bank', screen: 'ACCOUNTING_BANK', keywords: 'reconcile statement payouts match import' },
+          { name: 'Owners', href: '/accounting/owners', screen: 'ACCOUNTING_OWNERS', keywords: 'owner statements payout management fee balance' },
+          { name: 'Reports', href: '/accounting/reports', screen: 'ACCOUNTING_REPORTS', keywords: 'profit loss balance sheet cash flow taxes trial' },
+          { name: 'Month close', href: '/accounting/close', screen: 'ACCOUNTING_CLOSE', keywords: 'lock checklist history settings' },
           { name: 'Pending payments', href: '/pending-payments', screen: 'PENDING_PAYMENTS', keywords: 'deposit collect' },
         ],
       },
@@ -237,7 +251,7 @@ export const NAV: NavGroup[] = [
         description: 'Owner relationships and approvals',
         tabs: [
           { name: 'Owners', href: '/owners', screen: 'OWNERS' },
-          { name: 'Activity', href: '/owners/activity', screen: 'OWNERS', keywords: 'approvals calls notes' },
+          { name: 'Activity', href: '/owners/activity', screen: 'OWNER_ACTIVITY', keywords: 'approvals calls notes' },
         ],
       },
       {
@@ -246,8 +260,8 @@ export const NAV: NavGroup[] = [
         description: 'Owners and STR operators to win',
         tabs: [
           { name: 'My leads', href: '/leads', screen: 'LEADS', keywords: 'prospects sales outreach follow up' },
-          { name: 'Find leads', href: '/leads/find', screen: 'LEADS', keywords: 'search web assistant hosts owners companies' },
-          { name: 'Do not contact', href: '/leads/do-not-contact', screen: 'LEADS', keywords: 'suppression unsubscribe' },
+          { name: 'Find leads', href: '/leads/find', screen: 'FIND_LEADS', keywords: 'search web assistant hosts owners companies' },
+          { name: 'Do not contact', href: '/leads/do-not-contact', screen: 'DO_NOT_CONTACT', keywords: 'suppression unsubscribe' },
         ],
       },
       {

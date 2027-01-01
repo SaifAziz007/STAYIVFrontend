@@ -10,6 +10,7 @@ import { Sparkles, Loader2, AlertCircle, Calendar, Users, CheckCircle, Home } fr
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { AddButton } from '@/components/ops/add-entry';
 
 export default function CleaningPage() {
     const { toast } = useToast();
@@ -139,16 +140,23 @@ export default function CleaningPage() {
         (res) => cleaningReservationIds.includes(res.id)
     );
 
+    // Cleanings added by hand that belong to none of the checkouts of this day.
+    const addedCleanings = cleanings.filter((c) => !reservations.some((r) => r.id === c.reservationId));
+    const cleaningTotal = reservations.length + addedCleanings.length;
+
     const cleaningHeaderActions = useMemo(() => {
         if (loading) return null;
         return (
+            <div className="flex flex-wrap items-center gap-3">
+            <AddButton kind="cleaning" day={selectedDate} onAdded={() => { setActiveTab('completed'); void loadCleaningData(); }} />
             <div className="flex items-center gap-3 px-4 py-2 bg-blue-50 dark:bg-blue-950/40 rounded-lg border border-blue-200 dark:border-blue-800/60">
                 <Sparkles className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                <span className="text-2xl font-bold text-gray-900 dark:text-foreground">{reservations.length}</span>
+                <span className="text-2xl font-bold text-gray-900 dark:text-foreground">{cleaningTotal}</span>
                 <span className="text-gray-600 dark:text-muted-foreground text-sm font-medium">Cleanings</span>
             </div>
+            </div>
         );
-    }, [loading, reservations.length]);
+    }, [loading, cleaningTotal, selectedDate]);
 
     usePageHeader({
         title: 'Cleaning Schedule',
@@ -182,7 +190,7 @@ export default function CleaningPage() {
                             className="border border-gray-300 dark:border-border rounded-lg px-4 py-2 text-sm bg-white dark:bg-card text-foreground focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400"
                         />
                         <div className="ml-auto text-sm text-gray-600 dark:text-muted-foreground">
-                            {pendingCleanings.length} pending • {completedCleanings.length} completed
+                            {pendingCleanings.length} pending • {completedCleanings.length + addedCleanings.length} completed
                         </div>
                     </div>
                 </CardContent>
@@ -253,7 +261,7 @@ export default function CleaningPage() {
                                             : 'bg-gray-100 text-gray-600 dark:bg-muted dark:text-muted-foreground'
                                     )}
                                 >
-                                    {completedCleanings.length}
+                                    {completedCleanings.length + addedCleanings.length}
                                 </span>
                             </span>
                         </button>
@@ -352,7 +360,7 @@ export default function CleaningPage() {
             ) : (
                 /* Completed Cleanings */
                 <div>
-                    {completedCleanings.length === 0 ? (
+                    {completedCleanings.length + addedCleanings.length === 0 ? (
                         <Card className="border-gray-200 dark:border-border">
                             <CardContent className="flex flex-col items-center justify-center py-20">
                                 <div className="p-4 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-muted dark:to-muted/80 rounded-2xl mb-6">
@@ -368,6 +376,25 @@ export default function CleaningPage() {
                         </Card>
                     ) : (
                         <div className="space-y-4">
+                            {addedCleanings.map((c) => (
+                                <Card key={c.id} className="border-green-200 dark:border-green-900/50 bg-green-50/50 dark:bg-green-950/20">
+                                    <CardHeader>
+                                        <div className="flex items-start justify-between gap-4">
+                                            <div className="min-w-0">
+                                                <CardTitle className="text-xl mb-1 text-card-foreground">{c.propertyName ?? 'Unknown home'}</CardTitle>
+                                                <CardDescription className="space-y-1 text-muted-foreground">
+                                                    <p>
+                                                        Added by hand for {formatDate(`${c.checkoutDate.slice(0, 10)}T12:00:00`)}
+                                                        {c.guestName !== 'Unknown guest' && `, after ${c.guestName}`}
+                                                    </p>
+                                                    {c.notes && <p>{c.notes}</p>}
+                                                </CardDescription>
+                                            </div>
+                                            <CheckCircle className="h-8 w-8 text-green-600 dark:text-green-400 shrink-0" />
+                                        </div>
+                                    </CardHeader>
+                                </Card>
+                            ))}
                             {completedCleanings.map((reservation) => {
                                 const guestData = conversationsApi.parseGuestData(reservation.guestData);
                                 const guestsData = conversationsApi.parseGuestsData(reservation.guestsData);

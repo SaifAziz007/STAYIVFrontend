@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { CalendarPlus, CheckCircle2, ExternalLink, RotateCcw, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { AddButton } from '@/components/ops/add-entry';
 import { opsApi, recordsApi } from '@/lib/ops-api';
 import { ActionButton, CopyButton, Drawer, Field, StatCard, StatusPill } from '@/components/ops/ui';
 import { WorkBar } from '@/components/teamwork/work-bar';
@@ -23,9 +24,12 @@ function Turnovers() {
   const [tick, setTick] = useState(0);
   const [openId, setOpenId] = useState<string | null>(useSearchParams().get('id'));
   const actions = useMemo(() => (
+    <div className="flex flex-wrap items-center gap-2">
     <ActionButton onClick={async () => { const r = await opsApi.generateCleaning(14); toast.success(r.created ? `Scheduled ${r.created} turnover(s)` : 'Every checkout in the next 14 days already has a cleaning'); setTick((t) => t + 1); }}>
       <CalendarPlus /> Schedule from checkouts
     </ActionButton>
+    <AddButton kind="turnover" onAdded={() => setTick((t) => t + 1)} />
+    </div>
   ), []);
   usePageHeader({ title: 'Turnovers', description: 'Each checkout gets a cleaning with a link for the cleaner to upload photos; AI checks them against the property standard', actions });
 

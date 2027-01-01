@@ -14,6 +14,7 @@ export interface ClaimedChat {
   departureDate: string;
   numberOfGuests: number;
   claimReason?: string;
+  claimAmount?: number | null;
   notes?: string;
   attachments?: any[];
   reservationData: any;

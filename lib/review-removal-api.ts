@@ -14,6 +14,9 @@ export interface ReviewRemoval {
   checkOutDate: string;
   numberOfGuests: number;
   notes?: string;
+  reviewText?: string | null;
+  rating?: number | null;
+  policyBasis?: string | null;
   attachments?: any[];
   reservationData: any;
   status: string;
