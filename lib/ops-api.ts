@@ -67,8 +67,6 @@ const patch = async <T = any>(path: string, body?: unknown): Promise<T> => (awai
 export const opsApi = {
   analytics: (q: { from?: string; to?: string }) => get('/ops/analytics', q),
   accounting: (q: Query) => get('/ops/accounting/summary', q),
-  ownerStatement: (ownerId: string, month: string) => get(`/ops/owners/${ownerId}/statement`, { month }),
-  sendStatement: (ownerId: string, month: string) => post(`/ops/owners/${ownerId}/statement/send`, { month }),
   reviewTracker: () => get('/ops/reviews/tracker'),
   draftReviewResponse: (id: string) => post<{ draft: string; ai: boolean }>(`/ops/reviews/${id}/draft-response`),
   respondReview: (id: string, text: string) => post(`/ops/reviews/${id}/respond`, { text }),
@@ -103,7 +101,6 @@ export const opsApi = {
   accessCode: (reservationId: string, deviceId?: string) => post('/ops/devices/access-codes', { reservationId, deviceId }),
   connectIntegration: (provider: string, category: string, accountName?: string) =>
     post<{ message: string }>('/ops/devices/integrations', { provider, category, accountName }),
-  leadOutreach: (id: string) => post<{ draft: string }>(`/ops/leads/${id}/draft-outreach`),
   team: () => get('/ops/team'),
   resetDemo: () => post('/ops/demo/reset'),
 };

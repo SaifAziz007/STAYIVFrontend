@@ -13,6 +13,7 @@ import { usePageHeader } from '@/components/layout/page-header-context';
 import { WorkDrawer } from '@/components/teamwork/shared';
 import { Button } from '@/components/ui/button';
 import { localToday } from '@/lib/dashboard-api';
+import { saveCsv, toCsv } from '@/lib/csv';
 import { chatLink } from '@/lib/inbox-api';
 import { errorMessage } from '@/lib/ops-api';
 import {
@@ -69,24 +70,13 @@ function party(r: ReservationRow): string {
 const stayText = (r: ReservationRow) =>
   r.arrival && r.departure ? `${formatDay(r.arrival)} to ${formatDay(r.departure)}` : 'No dates';
 
-/** A cell a spreadsheet will not run as a formula. */
-function cell(value: string | number | null): string {
-  if (typeof value === 'number') return String(value);
-  const text = value ?? '';
-  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
-}
-
-function toCsv(rows: ReservationRow[]): string {
+function csvOf(rows: ReservationRow[]): string {
   const head = ['Code', 'Guest', 'Home', 'Channel', 'Arrives', 'Leaves', 'Nights', 'Adults', 'Children', 'Infants', 'Pets', 'Total', 'Currency', 'Needs attention'];
-  const lines = rows.map((r) =>
-    [
+  return toCsv(head, rows.map((r) => [
       r.code, r.guestName, r.homeName, r.channel, r.arrival, r.departure, r.nights, r.adults, r.children, r.infants, r.pets, r.total, r.currency,
       r.attention.map(attentionLabel).join('; '),
-    ]
-      .map(cell)
-      .join(','),
+    ]),
   );
-  return [head.join(','), ...lines].join('\r\n');
 }
 
 function AttentionTags({ row }: { row: ReservationRow }) {
@@ -226,12 +216,7 @@ function Reservations() {
     setExporting(true);
     try {
       const all = await reservationsApi.list({ ...query, limit: 5000 });
-      const url = URL.createObjectURL(new Blob(['\ufeff', toCsv(all.data)], { type: 'text/csv;charset=utf-8' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `reservations-${localToday()}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      saveCsv(`reservations-${localToday()}.csv`, csvOf(all.data));
       if (all.total > all.data.length) toast.warning(`The file has the first ${all.data.length} of ${all.total} reservations. Filter them to get the rest.`);
     } catch (e) {
       toast.error(errorMessage(e, 'The file could not be made.'));

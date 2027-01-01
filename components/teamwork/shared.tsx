@@ -18,12 +18,14 @@ export function WorkDrawer({
   subtitle,
   onClose,
   footer,
+  width,
   children,
 }: {
   title: string;
   subtitle?: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
+  width?: string;
   children: ReactNode;
 }) {
   const close = useRef(onClose);
@@ -42,7 +44,7 @@ export function WorkDrawer({
   }, []);
   return createPortal(
     <div className={cn(THEME, 'text-[15px] leading-normal text-[var(--cc-ink)]')}>
-      <Drawer open onClose={onClose} title={title} subtitle={subtitle} footer={footer}>
+      <Drawer open onClose={onClose} title={title} subtitle={subtitle} footer={footer} width={width}>
         {children}
       </Drawer>
     </div>,

@@ -219,11 +219,15 @@ export const NAV: NavGroup[] = [
       {
         name: 'Accounting',
         icon: Calculator,
-        description: 'Multi-OTA income, expenses and payouts',
+        description: 'Books, bills, bank and owner money',
         tabs: [
           { name: 'Overview', href: '/accounting', screen: 'ACCOUNTING', keywords: 'profit net fees' },
-          { name: 'Ledger', href: '/accounting/ledger', screen: 'ACCOUNTING', keywords: 'transactions entries' },
-          { name: 'Owner statements', href: '/accounting/statements', screen: 'ACCOUNTING', keywords: 'payout report' },
+          { name: 'Transactions', href: '/accounting/transactions', screen: 'ACCOUNTING', keywords: 'ledger entries book' },
+          { name: 'Bills', href: '/accounting/bills', screen: 'ACCOUNTING', keywords: 'invoices receipts vendors expenses pay cleaners' },
+          { name: 'Bank', href: '/accounting/bank', screen: 'ACCOUNTING', keywords: 'reconcile statement payouts match import' },
+          { name: 'Owners', href: '/accounting/owners', screen: 'ACCOUNTING', keywords: 'owner statements payout management fee balance' },
+          { name: 'Reports', href: '/accounting/reports', screen: 'ACCOUNTING', keywords: 'profit loss balance sheet cash flow taxes trial' },
+          { name: 'Month close', href: '/accounting/close', screen: 'ACCOUNTING', keywords: 'lock checklist history settings' },
           { name: 'Pending payments', href: '/pending-payments', screen: 'PENDING_PAYMENTS', keywords: 'deposit collect' },
         ],
       },
@@ -240,7 +244,11 @@ export const NAV: NavGroup[] = [
         name: 'Leads',
         icon: Target,
         description: 'Owners and STR operators to win',
-        tabs: [{ name: 'Leads', href: '/leads', screen: 'LEADS', keywords: 'prospects sales outreach' }],
+        tabs: [
+          { name: 'My leads', href: '/leads', screen: 'LEADS', keywords: 'prospects sales outreach follow up' },
+          { name: 'Find leads', href: '/leads/find', screen: 'LEADS', keywords: 'search web assistant hosts owners companies' },
+          { name: 'Do not contact', href: '/leads/do-not-contact', screen: 'LEADS', keywords: 'suppression unsubscribe' },
+        ],
       },
       {
         name: 'Analytics',

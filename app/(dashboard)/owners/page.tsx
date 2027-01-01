@@ -19,6 +19,11 @@ const OWNER_FIELDS = [
   { key: 'email', label: 'Email' },
   { key: 'phone', label: 'Phone' },
   { key: 'managementFeePct', label: 'Management fee %', type: 'number' as const },
+  { key: 'feeBase', label: 'Percentage is taken from', type: 'select' as const, options: ['gross', 'after_channel_fees', 'accommodation'] },
+  { key: 'feePerHome', label: 'Fixed fee per home and month', type: 'number' as const },
+  { key: 'feePerStay', label: 'Fixed fee per stay', type: 'number' as const },
+  { key: 'approvalLimit', label: 'Ask the owner about costs above', type: 'number' as const },
+  { key: 'reserve', label: 'Keep back for repairs', type: 'number' as const },
   { key: 'payoutMethod', label: 'Payout method', type: 'select' as const, options: ['ach', 'check', 'wire'] },
   { key: 'payoutDay', label: 'Payout day of month', type: 'number' as const },
   { key: 'status', label: 'Status', type: 'select' as const, options: ['onboarding', 'active', 'paused', 'offboarded'] },
@@ -54,7 +59,7 @@ export default function OwnersPage() {
         ]}
       />
       {open && <OwnerDrawer owner={open} onClose={() => setOpen(null)} onEdit={() => { setEdit(open); setOpen(null); }} />}
-      <RecordFormDrawer resource="owners" record={edit} title={edit?.id ? 'Edit owner' : 'Add owner'} fields={OWNER_FIELDS} defaults={{ managementFeePct: 20, status: 'onboarding' }}
+      <RecordFormDrawer resource="owners" record={edit} title={edit?.id ? 'Edit owner' : 'Add owner'} fields={OWNER_FIELDS} defaults={{ managementFeePct: 20, feeBase: 'after_channel_fees', status: 'onboarding' }}
         onClose={() => setEdit(null)} onSaved={() => { toast.success('Saved'); setEdit(null); setTick((t) => t + 1); }} />
     </>
   );
@@ -68,7 +73,7 @@ function OwnerDrawer({ owner, onClose, onEdit }: { owner: any; onClose: () => vo
   const propName = (p: any) => { try { return JSON.parse(p.hospitableRawData ?? '{}').name ?? p.id; } catch { return p.id; } };
   return (
     <Drawer open onClose={onClose} width="max-w-3xl" title={owner.name} subtitle={[owner.company, owner.email, owner.phone].filter(Boolean).join(' · ')}
-      footer={<><Link href={`/accounting/statements`} className="mr-auto text-sm text-blue-600 hover:underline">Statements</Link><Button variant="outline" size="sm" onClick={onEdit}>Edit owner</Button></>}>
+      footer={<><Link href={`/accounting/owners?owner=${owner.id}`} className="mr-auto text-sm text-blue-600 hover:underline">Statements</Link><Button variant="outline" size="sm" onClick={onEdit}>Edit owner</Button></>}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Gross YTD" value={money(ytd?.totals?.gross)} />
         <StatCard label="Net YTD" value={money(ytd?.totals?.net)} />
