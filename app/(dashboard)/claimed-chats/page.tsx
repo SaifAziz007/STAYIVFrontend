@@ -13,6 +13,7 @@ import { ImageGalleryModal } from '@/components/image-gallery-modal';
 import { cn } from '@/lib/utils';
 import { isSameDay } from 'date-fns';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { WorkBar } from '@/components/teamwork/work-bar';
 import { ClaimDrawer } from '@/components/ops/ai-actions';
 import { Sparkles } from 'lucide-react';
 import { resolvePropertyNameFromRecord } from '@/lib/reservation-property-display';
@@ -482,6 +483,7 @@ export default function ClaimedChatsPage() {
 
               <CardContent>
                 <div className="space-y-4">
+                  <WorkBar lazy type="claim" id={chat.id} about={[chat.guestName, propertyLabel].filter(Boolean).join(', ')} />
                   {/* Contact Information */}
                   {(chat.guestEmail || chat.guestPhone) && (
                     <div className="bg-gray-50 dark:bg-muted rounded-lg p-4 border border-transparent dark:border-border/60">

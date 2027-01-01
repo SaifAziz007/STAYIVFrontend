@@ -115,10 +115,10 @@ export default function PropertyIdentityForm({
       {/* Property Name & Type */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-2">
-          <Label htmlFor="propertyName">Property Name *</Label>
+          <Label htmlFor="propertyName">Internal name *</Label>
           <Input
             id="propertyName"
-            placeholder="e.g., Cozy Downtown Apartment"
+            placeholder="e.g., MIA-101"
             {...register('propertyName')}
           />
           {errors.propertyName && (

@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { CalendarPlus, CheckCircle2, ExternalLink, RotateCcw, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePageHeader } from '@/components/layout/page-header-context';
 import { opsApi, recordsApi } from '@/lib/ops-api';
 import { ActionButton, CopyButton, Drawer, Field, StatCard, StatusPill } from '@/components/ops/ui';
+import { WorkBar } from '@/components/teamwork/work-bar';
 import { RecordsView } from '@/components/ops/records-view';
 import { useLoad } from '@/components/ops/use-records';
 import { date, money, num, titleCase } from '@/components/ops/format';
@@ -14,8 +16,12 @@ const STATUSES = ['scheduled', 'in_progress', 'submitted', 'flagged', 'approved'
 const cleanerLink = (token: string) => `${typeof window !== 'undefined' ? window.location.origin : ''}/clean/${token}`;
 
 export default function TurnoversPage() {
+  return <Suspense><Turnovers /></Suspense>;
+}
+
+function Turnovers() {
   const [tick, setTick] = useState(0);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(useSearchParams().get('id'));
   const actions = useMemo(() => (
     <ActionButton onClick={async () => { const r = await opsApi.generateCleaning(14); toast.success(r.created ? `Scheduled ${r.created} turnover(s)` : 'Every checkout in the next 14 days already has a cleaning'); setTick((t) => t + 1); }}>
       <CalendarPlus /> Schedule from checkouts
@@ -80,6 +86,7 @@ function TaskDrawer({ id, onClose, onChanged }: { id: string; onClose: () => voi
         {['submitted', 'flagged', 'in_progress'].includes(task.status) && <ActionButton onClick={() => review('reclean')}><RotateCcw /> Request re-clean</ActionButton>}
         {task.status !== 'approved' && <ActionButton variant="default" onClick={() => review('approve')}><CheckCircle2 /> Approve</ActionButton>}
       </>}>
+      <WorkBar type="cleaning" id={task.id} about={task.propertyName} />
       <div className="grid grid-cols-4 gap-3">
         <Field label="Status"><StatusPill value={task.status} /></Field>
         <Field label="Guest out">{task.guestName ?? '—'}</Field>

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { propertiesApi, Property } from '@/lib/properties-api';
+import { guestTitle, propertiesApi, Property } from '@/lib/properties-api';
 import { PlusCircle, Home, Trash2, Upload } from 'lucide-react';
 import { usePageHeader } from '@/components/layout/page-header-context';
 import { BulkImportModal } from '@/components/property-sheet/BulkImportModal';
@@ -136,7 +136,7 @@ export default function PropertiesPage() {
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </CardTitle>
-                <CardDescription className="text-sm">
+                <CardDescription className="truncate text-xs" title={guestTitle(property)}>
                   {property.propertySheet?.identityData?.address?.city || 'No location set'}
                 </CardDescription>
               </CardHeader>

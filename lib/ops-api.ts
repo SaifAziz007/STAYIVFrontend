@@ -65,7 +65,6 @@ const post = async <T = any>(path: string, body?: unknown): Promise<T> => (await
 const patch = async <T = any>(path: string, body?: unknown): Promise<T> => (await apiClient.patch(path, body ?? {})).data;
 
 export const opsApi = {
-  dashboard: (q: { from?: string; to?: string }) => get('/ops/dashboard', q),
   analytics: (q: { from?: string; to?: string }) => get('/ops/analytics', q),
   accounting: (q: Query) => get('/ops/accounting/summary', q),
   ownerStatement: (ownerId: string, month: string) => get(`/ops/owners/${ownerId}/statement`, { month }),

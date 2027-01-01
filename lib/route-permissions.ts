@@ -30,7 +30,10 @@ export type AppScreenKey =
 const ROUTE_SCREENS: [string, AppScreenKey][] = [
   ['/dashboard', 'DASHBOARD'],
   ['/analytics', 'ANALYTICS'],
+  ['/calendar', 'RESERVATIONS'],
   ['/insights', 'CONVERSATIONS'],
+  ['/knowledge/flags', 'CONVERSATIONS'],
+  ['/map', 'PROPERTIES'],
   ['/properties', 'PROPERTIES'],
   ['/property-sheet', 'PROPERTY_SHEETS'],
   ['/chats', 'CONVERSATIONS'],

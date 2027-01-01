@@ -48,7 +48,7 @@ export function extractPropertyNameFromPayload(data: unknown, depth = 0): string
 
   const nestedKeys = ['property', 'listing', 'space', 'rental', 'unit', 'home', 'accommodation'];
   for (const k of nestedKeys) {
-    const n = pickFromObject(o[k], ['name', 'title', 'nickname', 'displayName']);
+    const n = pickFromObject(o[k], ['name', 'nickname', 'internalListingName', 'displayName', 'title']);
     if (n) return n;
   }
 

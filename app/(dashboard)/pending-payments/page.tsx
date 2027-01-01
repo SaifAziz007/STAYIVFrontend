@@ -9,6 +9,7 @@ import { Loader2, DollarSign, Calendar, Users, Home, Trash2 } from 'lucide-react
 import { pendingPaymentsApi, type PendingPayment } from '@/lib/pending-payments-api';
 import { useToast } from '@/hooks/use-toast';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { WorkBar } from '@/components/teamwork/work-bar';
 import { ScanChatsButton } from '@/components/ops/ai-actions';
 
 type PaymentStatusTab = 'pending' | 'closed';
@@ -224,6 +225,7 @@ export default function PendingPaymentsPage() {
                       {payment.reason}
                     </p>
                   </div>
+                  <WorkBar lazy type="payment" id={payment.id} about={[payment.guestName, payment.propertyName].filter(Boolean).join(', ')} />
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-3 border-t border-gray-200 dark:border-border">
                     <p className="text-xs text-gray-500 dark:text-muted-foreground">
                       Created: {new Date(payment.createdAt).toLocaleString()}

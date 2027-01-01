@@ -1,10 +1,5 @@
-'use client';
-
-import { X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import {
   type ChatFilters,
-  EMPTY_FILTERS,
   STAY_STATUSES,
   MESSAGE_STATUSES,
 } from '@/lib/chat-filters';
@@ -162,39 +157,4 @@ export function describeFilters(filters: ChatFilters, options?: ChatFilterOption
   }
 
   return chips;
-}
-
-interface ActiveFilterChipsProps {
-  filters: ChatFilters;
-  options?: ChatFilterOptions | null;
-  onChange: (filters: ChatFilters) => void;
-}
-
-export default function ActiveFilterChips({ filters, options, onChange }: ActiveFilterChipsProps) {
-  const chips = describeFilters(filters, options);
-  if (chips.length === 0) return null;
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {chips.map((chip) => (
-        <button
-          key={chip.key}
-          type="button"
-          onClick={() => onChange(chip.next)}
-          className="group inline-flex items-center gap-1.5 rounded-full border border-blue-200 dark:border-blue-800/70 bg-blue-50 dark:bg-blue-950/40 px-3 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 transition-colors"
-        >
-          {chip.label}
-          <X className="h-3 w-3 opacity-60 group-hover:opacity-100" />
-        </button>
-      ))}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-7 text-xs"
-        onClick={() => onChange({ ...EMPTY_FILTERS, sort: filters.sort })}
-      >
-        Clear all
-      </Button>
-    </div>
-  );
 }

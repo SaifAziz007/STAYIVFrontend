@@ -1,62 +1,68 @@
 import apiClient from './api-client';
+import { localToday } from './dashboard-api';
 
-export type ReservationRow = {
+export type Attention = 'payment' | 'issue' | 'waiting' | 'pets' | 'rule';
+export type SortKey = 'arrival' | 'departure' | 'home' | 'guest' | 'nights' | 'total';
+
+export interface ReservationRow {
   id: string;
+  code: string | null;
+  /** Key of the guest chat, when this user may open it. */
+  chat: string | null;
   guestName: string;
-  propertyName: string | null;
-  guestsSummary: string;
-  checkIn: string | null;
-  checkOut: string | null;
+  homeKey: string | null;
+  homeName: string | null;
+  channel: string;
+  state: 'in_house' | 'upcoming' | 'past' | 'cancelled';
+  arrival: string | null;
+  departure: string | null;
   nights: number | null;
+  bookedOn: string | null;
+  adults: number;
+  children: number;
+  infants: number;
+  pets: number;
+  total: number | null;
+  currency: string;
   mood: string | null;
-  platform: string;
-};
+  attention: Attention[];
+}
 
-export type ReservationsListParams = {
-  page?: number;
-  limit?: number;
+export interface ReservationQuery {
+  period: string;
+  status?: 'cancelled';
+  from?: string;
+  to?: string;
+  homes?: string;
+  channels?: string;
+  attention?: string;
   search?: string;
-  sortBy?: 'arrivalDate' | 'departureDate' | 'propertyName' | 'platform';
-  order?: 'asc' | 'desc';
-  checkInFrom?: string;
-  checkInTo?: string;
-};
+  sort: SortKey;
+  order: 'asc' | 'desc';
+  limit: number;
+}
 
-export type ReservationsListResponse = {
-  success: boolean;
+export interface ReservationList {
   data: ReservationRow[];
   total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-};
+  summary: {
+    bookings: number;
+    nights: number;
+    guests: number;
+    /** null: this user may not see totals. */
+    money: { total: number; perNight: number | null; currency: string; mixed: boolean } | null;
+  };
+  attention: Record<Attention, number>;
+}
 
-function formatReservationDate(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+interface Named {
+  key: string;
+  name: string;
 }
 
 export const reservationsApi = {
-  formatDate: formatReservationDate,
-
-  async list(params: ReservationsListParams = {}): Promise<ReservationsListResponse> {
-    const response = await apiClient.get<ReservationsListResponse>('/reservations', {
-      params: {
-        page: params.page,
-        limit: params.limit,
-        search: params.search || undefined,
-        sortBy: params.sortBy,
-        order: params.order,
-        checkInFrom: params.checkInFrom || undefined,
-        checkInTo: params.checkInTo || undefined,
-      },
-    });
-    return response.data;
-  },
+  list: async (query: ReservationQuery): Promise<ReservationList> =>
+    (await apiClient.get('/reservations', { params: { today: localToday(), ...query } })).data,
+  options: async (): Promise<{ homes: Named[]; channels: Named[] }> =>
+    (await apiClient.get('/reservations/options')).data.data,
 };

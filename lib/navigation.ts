@@ -1,13 +1,17 @@
 import {
   BarChart3,
+  BookOpenCheck,
   Bot,
   Building2,
   CalendarDays,
+  CalendarRange,
   Calculator,
   Cpu,
   Gift,
+  Handshake,
   Inbox,
   LayoutDashboard,
+  MapPinned,
   MessageCircle,
   Settings,
   Sparkles,
@@ -64,6 +68,34 @@ export const NAV: NavGroup[] = [
           { name: 'Today', href: '/dashboard', screen: 'DASHBOARD', keywords: 'dashboard kpi metrics alerts response time' },
           { name: 'Analytics', href: '/analytics', screen: 'ANALYTICS', keywords: 'revenue occupancy adr revpar charts reports' },
           { name: 'AI insights', href: '/insights', screen: 'CONVERSATIONS', keywords: 'refund requests complaints troubleshooting detected' },
+        ],
+      },
+      {
+        name: 'For you',
+        icon: Handshake,
+        description: 'Questions to approve and tasks given to you',
+        tabs: [{ name: 'For you', href: '/for-you', keywords: 'approve decline assign tasks notes waiting requests' }],
+      },
+      {
+        name: 'Calendar',
+        icon: CalendarRange,
+        description: 'Every home and booking by day',
+        tabs: [{ name: 'Calendar', href: '/calendar', screen: 'RESERVATIONS', keywords: 'availability free empty blocked prices turnover arrivals departures' }],
+      },
+      {
+        name: 'Map',
+        icon: MapPinned,
+        description: 'Where the homes are and what is nearby',
+        tabs: [{ name: 'Map', href: '/map', screen: 'PROPERTIES', keywords: 'google maps location nearby restaurants hospital pharmacy distance pins' }],
+      },
+      {
+        name: 'Knowledge hub',
+        icon: BookOpenCheck,
+        description: 'Team rules that stand above every home',
+        tabs: [
+          { name: 'Team rules', href: '/knowledge', keywords: 'sop policy policies pets refunds truth procedures' },
+          { name: 'Flagged replies', href: '/knowledge/flags', screen: 'CONVERSATIONS', keywords: 'ai check wrong answers broken rules' },
+          { name: 'Ask about a home', href: '/ai-chat', screen: 'AI_KNOWLEDGE_BASE', keywords: 'knowledge chat property' },
         ],
       },
       {
@@ -163,11 +195,10 @@ export const NAV: NavGroup[] = [
       {
         name: 'Properties',
         icon: Building2,
-        description: 'Listings, knowledge base and supplies',
+        description: 'Listings, property sheets and supplies',
         tabs: [
           { name: 'Properties', href: '/properties', screen: 'PROPERTIES', keywords: 'listings property sheet', match: ['/property-sheet'] },
           { name: 'Supplies', href: '/properties/supplies', screen: 'PROPERTIES', keywords: 'amazon reorder' },
-          { name: 'Knowledge chat', href: '/ai-chat', screen: 'AI_KNOWLEDGE_BASE' },
         ],
       },
       {

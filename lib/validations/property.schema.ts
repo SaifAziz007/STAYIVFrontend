@@ -35,7 +35,7 @@ const listingUrlsSchema = z.object({
 });
 
 export const propertyIdentitySchema = z.object({
-  propertyName: z.string().min(3, 'Property name must be at least 3 characters').max(100),
+  propertyName: z.string().min(1, 'Enter the name your team uses').max(100),
   propertyType: z.enum(['apartment', 'house', 'condo', 'villa', 'townhouse', 'other']),
   address: addressSchema,
   coordinates: coordinatesSchema.optional(),

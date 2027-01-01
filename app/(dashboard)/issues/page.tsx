@@ -1,16 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Plus, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePageHeader } from '@/components/layout/page-header-context';
 import { Button } from '@/components/ui/button';
+import { WorkBar } from '@/components/teamwork/work-bar';
 import { RecordFormDrawer } from '@/components/ops/record-form';
 import { RecordsView } from '@/components/ops/records-view';
 import { StatCard, StatusPill } from '@/components/ops/ui';
 import { useLoad } from '@/components/ops/use-records';
-import { opsApi, recordsApi } from '@/lib/ops-api';
+import { errorMessage, opsApi, recordsApi } from '@/lib/ops-api';
+import { teamworkApi } from '@/lib/teamwork-api';
 import { ago, date, money, num, titleCase } from '@/components/ops/format';
 
 const CATEGORIES = ['plumbing', 'electrical', 'hvac', 'appliance', 'wifi', 'cleanliness', 'pest', 'noise', 'access', 'furniture', 'other'];
@@ -19,8 +22,17 @@ const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 const SEV_TONE: Record<string, string> = { urgent: 'critical', high: 'high', medium: 'pending', low: 'normal' };
 
 export default function IssuesPage() {
+  return <Suspense><Issues /></Suspense>;
+}
+
+function Issues() {
   const [tick, setTick] = useState(0);
   const [edit, setEdit] = useState<any | null>(null);
+  // Notifications and the For you page link straight to one issue.
+  const linkedId = useSearchParams().get('id');
+  useEffect(() => {
+    if (linkedId) recordsApi.get('issues', linkedId).then(setEdit).catch((e) => toast.error(errorMessage(e, 'That issue did not open.')));
+  }, [linkedId]);
   const actions = useMemo(() => <Button size="sm" onClick={() => setEdit({})}><Plus /> New issue</Button>, []);
   usePageHeader({ title: 'Maintenance & issues', description: 'Everything that needs fixing — from guest chats, reviews, cleaner reports and inspections. Assign it, track it, close it.', actions });
   const { data: team } = useLoad<any>(() => opsApi.team(), []);
@@ -72,8 +84,17 @@ export default function IssuesPage() {
         title={edit?.id ? (edit.title ?? 'Issue') : 'New issue'}
         defaults={{ status: 'open', severity: 'medium', source: 'manual', category: 'other' }}
         onClose={() => setEdit(null)}
-        onSaved={() => { toast.success('Saved'); setEdit(null); setTick((t) => t + 1); }}
+        onSaved={async (saved) => {
+          const isNew = !edit?.id;
+          setEdit(null);
+          // Tell the person who was given the new issue.
+          if (isNew && saved?.assigneeId) await teamworkApi.assign({ subjectType: 'issue', subjectId: saved.id, toId: saved.assigneeId }).catch((e) => toast.error(errorMessage(e, 'Saved, but the person was not told.')));
+          toast.success('Saved');
+          setTick((t) => t + 1);
+        }}
         extra={edit?.id ? (
+          <>
+          <WorkBar key={edit.id} type="issue" id={edit.id} about={edit.title ?? 'Issue'} onChange={() => setTick((t) => t + 1)} />
           <div className="flex flex-wrap items-center gap-3 rounded-md bg-gray-50 dark:bg-muted/40 p-3 text-xs text-gray-600 dark:text-gray-400">
             <Wrench className="h-4 w-4" />
             <span>Reported {date(edit.createdAt)} via {titleCase(edit.source ?? 'manual')}</span>
@@ -81,13 +102,15 @@ export default function IssuesPage() {
             {edit.cost ? <span>Cost {money(edit.cost)}</span> : null}
             {edit.conversationId && <Link className="text-blue-600 hover:underline" href={`/chats/conversation/${encodeURIComponent(edit.conversationId)}`}>Open guest chat</Link>}
           </div>
+          </>
         ) : undefined}
         fields={[
           { key: 'title', label: 'Title', required: true, wide: true },
           { key: 'description', label: 'Details', type: 'textarea' },
           { key: 'category', label: 'Category', type: 'select', options: CATEGORIES.map((v) => ({ value: v, label: titleCase(v) })) },
           { key: 'severity', label: 'Severity', type: 'select', options: SEVERITIES.map((v) => ({ value: v, label: titleCase(v) })) },
-          { key: 'assigneeId', label: 'Assign to', type: 'select', options: assignees },
+          // An existing issue is handed over with the Assign button, which also tells the person.
+          ...(edit?.id ? [] : [{ key: 'assigneeId', label: 'Assign to', type: 'select' as const, options: assignees }]),
           { key: 'status', label: 'Status', type: 'select', options: STATUSES.map((v) => ({ value: v, label: titleCase(v) })) },
           { key: 'propertyName', label: 'Property' },
           { key: 'dueAt', label: 'Due', type: 'date' },
