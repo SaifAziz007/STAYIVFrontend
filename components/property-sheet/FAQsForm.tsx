@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { faqsSchema, type FAQsFormData } from '@/lib/validations/faqs.schema';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient } from '@/lib/api-client';
+import { firstProblem, numberField } from '@/lib/form-fields';
 import { AlertCircle, CheckCircle2, HelpCircle, Wrench, ClipboardCheck, Plus, Trash2, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface FAQsFormProps {
@@ -97,8 +98,13 @@ export function FAQsForm({ propertyId, initialData, onSave }: FAQsFormProps) {
     'amenities', 'rules', 'local_area', 'billing', 'troubleshooting', 'other',
   ];
 
+  const onInvalid = (problems: FieldErrors<FAQsFormData>) => {
+    setSaveStatus('error');
+    setErrorMessage(firstProblem(problems));
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
       {/* Auto-Generate FAQs */}
       {faqFields.length === 0 && (
         <Card className="border-dashed border-blue-300 bg-blue-50/50">
@@ -180,7 +186,7 @@ export function FAQsForm({ propertyId, initialData, onSave }: FAQsFormProps) {
                     </div>
                     <div className="space-y-2">
                       <Label>Confidence (0-100)</Label>
-                      <Input type="number" {...register(`faqs.${index}.confidence`, { valueAsNumber: true })} min={0} max={100} />
+                      <Input type="number" {...register(`faqs.${index}.confidence`, numberField)} min={0} max={100} />
                     </div>
                     <div className="flex items-end pb-2">
                       <div className="flex items-center space-x-2">

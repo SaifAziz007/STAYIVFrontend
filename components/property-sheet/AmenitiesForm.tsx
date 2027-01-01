@@ -18,6 +18,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { apiClient } from '@/lib/api-client';
+import { numberField } from '@/lib/form-fields';
 import { AlertCircle, CheckCircle2, ChefHat, Bath, Bed, Shield, Thermometer } from 'lucide-react';
 
 interface AmenitiesFormProps {
@@ -219,7 +220,7 @@ export function AmenitiesForm({ propertyId, initialData }: AmenitiesFormProps) {
               id="bathroom.bathroomCount"
               type="number"
               min="1"
-              {...register('bathroom.bathroomCount', { valueAsNumber: true })}
+              {...register('bathroom.bathroomCount', numberField)}
             />
             {errors.bathroom?.bathroomCount && (
               <p className="text-sm text-red-500">{errors.bathroom.bathroomCount.message}</p>

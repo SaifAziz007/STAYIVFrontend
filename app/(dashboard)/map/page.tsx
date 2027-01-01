@@ -8,9 +8,10 @@ import { Picker, SearchBox } from '@/components/inbox/picker';
 import { usePageHeader } from '@/components/layout/page-header-context';
 import { HomesMap, type Pin } from '@/components/map/google-map';
 import { HomePanel } from '@/components/map/home-panel';
+import { useIsDemo } from '@/hooks/useIsDemo';
 import { useRestOfWindow } from '@/hooks/useRestOfWindow';
 import { localToday } from '@/lib/dashboard-api';
-import { canShowMap, findByText, hasMapsKey, miles, type FoundPlace, type LatLng } from '@/lib/google-maps';
+import { canShowMap as googleShows, findByText, hasMapsKey, miles, type FoundPlace, type LatLng } from '@/lib/google-maps';
 import { getMapHomes, type MapHome } from '@/lib/homes-api';
 import { errorMessage } from '@/lib/ops-api';
 import { cn } from '@/lib/utils';
@@ -47,6 +48,9 @@ function MapPageContent() {
   const [looking, setLooking] = useState(false);
   const [areaError, setAreaError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const isDemo = useIsDemo();
+  const canShowMap = googleShows || !!isDemo;
+  const canSearch = hasMapsKey || !!isDemo;
   const { ref, height } = useRestOfWindow(520);
   usePageHeader({ title: 'Map', description: 'Where the homes are and what is around them' });
 
@@ -117,7 +121,7 @@ function MapPageContent() {
       if (place) {
         setSpot({ name: place.name, at: { lat: place.lat, lng: place.lng } });
         select(null);
-      } else setAreaError('Google does not know this place.');
+      } else setAreaError(isDemo && !hasMapsKey ? 'The demo only knows larger towns. Try Nashville, Austin or Denver.' : 'Google does not know this place.');
     } catch {
       setAreaError('Google did not answer. Try again.');
     } finally {
@@ -158,7 +162,7 @@ function MapPageContent() {
             <HomePanel key={current.key} home={current} others={homes ?? []} places={places} onPlaces={setPlaces} onBack={() => select(null)} onSelect={select} />
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-              {hasMapsKey ? (
+              {canSearch ? (
                 <form
                   className="mb-3 flex gap-2"
                   onSubmit={(e) => {

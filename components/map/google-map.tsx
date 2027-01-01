@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { loadGoogleMaps, type FoundPlace, type GoogleMap, type GoogleMaps, type LatLng } from '@/lib/google-maps';
+import { DemoMap } from '@/components/map/demo-map';
+import { useIsDemo } from '@/hooks/useIsDemo';
+import { hasMapsKey, loadGoogleMaps, type FoundPlace, type GoogleMap, type GoogleMaps, type LatLng } from '@/lib/google-maps';
 
 export interface Pin extends LatLng {
   key: string;
@@ -12,20 +14,30 @@ export interface Pin extends LatLng {
 const NAMES_FROM = 11;
 const label = 'rounded-full bg-white px-2 py-0.5 shadow';
 
-export function HomesMap({
-  homes,
-  selected,
-  places,
-  center,
-  onSelect,
-}: {
+export interface HomesMapProps {
   homes: Pin[];
   selected: string | null;
   places: FoundPlace[];
   /** A searched place to stand in the middle. */
   center: LatLng | null;
   onSelect: (key: string) => void;
-}) {
+}
+
+/** What to look at: the found places, the chosen home, the searched area, or every home. */
+function lookAt({ homes, selected, places, center }: HomesMapProps) {
+  const home = homes.find((h) => h.key === selected);
+  const points: LatLng[] = places.length ? [...places, ...(home ? [home] : [])] : home ? [home] : center ? [center] : homes;
+  return { focus: JSON.stringify(points.map(({ lat, lng }) => ({ lat, lng }))), close: !!home || !!center };
+}
+
+export function HomesMap(props: HomesMapProps) {
+  const isDemo = useIsDemo();
+  const look = lookAt(props);
+  if (isDemo === null) return null;
+  return isDemo && !hasMapsKey ? <DemoMap {...props} {...look} /> : <GoogleHomesMap {...props} {...look} />;
+}
+
+function GoogleHomesMap({ homes, selected, places, focus, close, onSelect }: HomesMapProps & { focus: string; close: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<{ maps: GoogleMaps; map: GoogleMap } | null>(null);
   const [named, setNamed] = useState(false);
@@ -99,18 +111,6 @@ export function HomesMap({
     return () => pins.forEach((pin) => pin.setMap(null));
   }, [view, places]);
 
-  // What to look at: the found places, the chosen home, the searched area, or every home.
-  const home = homes.find((h) => h.key === selected);
-  const focus = JSON.stringify(
-    places.length
-      ? [...places, ...(home ? [home] : [])].map(({ lat, lng }) => ({ lat, lng }))
-      : home
-        ? [{ lat: home.lat, lng: home.lng }]
-        : center
-          ? [center]
-          : homes.map(({ lat, lng }) => ({ lat, lng })),
-  );
-  const close = !!home || !!center;
   useEffect(() => {
     if (!view) return;
     const points = JSON.parse(focus) as LatLng[];

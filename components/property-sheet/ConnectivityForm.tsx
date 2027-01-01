@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { apiClient } from '@/lib/api-client';
+import { numberField } from '@/lib/form-fields';
 import { AlertCircle, CheckCircle2, Wifi, Tv, Gamepad2 } from 'lucide-react';
 
 interface ConnectivityFormProps {
@@ -290,7 +291,7 @@ export function ConnectivityForm({ propertyId, initialData }: ConnectivityFormPr
                 id="entertainment.tvCount"
                 type="number"
                 min="0"
-                {...register('entertainment.tvCount', { valueAsNumber: true })}
+                {...register('entertainment.tvCount', numberField)}
                 placeholder="e.g., 2"
               />
             </div>

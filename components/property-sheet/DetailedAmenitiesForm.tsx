@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { detailedAmenitiesSchema, type DetailedAmenitiesFormData } from '@/lib/validations/detailed-amenities.schema';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient } from '@/lib/api-client';
+import { firstProblem, numberField } from '@/lib/form-fields';
 import { AlertCircle, CheckCircle2, WashingMachine, Flame, Droplets, Zap, Trees, BedDouble, Plus, Trash2 } from 'lucide-react';
 
 interface DetailedAmenitiesFormProps {
@@ -68,8 +69,13 @@ export function DetailedAmenitiesForm({ propertyId, initialData, onSave }: Detai
     }
   };
 
+  const onInvalid = (problems: FieldErrors<DetailedAmenitiesFormData>) => {
+    setSaveStatus('error');
+    setErrorMessage(firstProblem(problems));
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
       {/* Laundry */}
       <Card>
         <CardHeader>
@@ -169,7 +175,7 @@ export function DetailedAmenitiesForm({ propertyId, initialData, onSave }: Detai
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Backup Space Heaters (count)</Label>
-              <Input type="number" {...register('heating.backupSpaceHeaterCount', { valueAsNumber: true })} placeholder="e.g., 2" />
+              <Input type="number" {...register('heating.backupSpaceHeaterCount', numberField)} placeholder="e.g., 2" />
             </div>
             <div className="space-y-2">
               <Label>Space Heater Location</Label>
@@ -334,7 +340,7 @@ export function DetailedAmenitiesForm({ propertyId, initialData, onSave }: Detai
                   <SelectItem value="bunk bed">Bunk Bed</SelectItem>
                 </SelectContent>
               </Select>
-              <Input type="number" {...register(`bedConfigurations.${index}.count`, { valueAsNumber: true })} placeholder="Count" />
+              <Input type="number" {...register(`bedConfigurations.${index}.count`, numberField)} placeholder="Count" />
               <div className="flex gap-2">
                 <Input {...register(`bedConfigurations.${index}.notes`)} placeholder="Notes" />
                 <Button type="button" variant="ghost" size="sm" onClick={() => removeBed(index)}>

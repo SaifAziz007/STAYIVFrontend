@@ -18,6 +18,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { apiClient } from '@/lib/api-client';
+import { numberField } from '@/lib/form-fields';
 import { AlertCircle, CheckCircle2, Key, MapPin, Phone, Building2 } from 'lucide-react';
 
 interface AccessSecurityFormProps {
@@ -315,7 +316,7 @@ export function AccessSecurityForm({ propertyId, initialData }: AccessSecurityFo
                     id="parkingCost"
                     type="number"
                     step="0.01"
-                    {...register('parking.cost', { valueAsNumber: true })}
+                    {...register('parking.cost', numberField)}
                     placeholder="e.g., 15.00"
                   />
                   {errors.parking?.cost && (

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Empty, primaryButton, quietButton } from '@/components/dashboard/ui';
+import { useIsDemo } from '@/hooks/useIsDemo';
 import { homeHighlights } from '@/components/inbox/details-pane';
 import { Picker } from '@/components/inbox/picker';
 import { CopyButton } from '@/components/ops/ui';
@@ -54,13 +55,14 @@ export function HomePanel({
   const [within, setWithin] = useState('3');
   const [rating, setRating] = useState<string[]>([]);
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const canSearch = !!useIsDemo() || hasMapsKey;
   const at: LatLng | null = home.lat !== null && home.lng !== null ? { lat: home.lat, lng: home.lng } : null;
 
   const search = async (next: (typeof KINDS)[number] | string, radius = within) => {
     setKind(typeof next === 'string' ? null : next);
     setAsked(typeof next === 'string' ? next : next.search);
     onPlaces([]);
-    if (!at || !hasMapsKey) return;
+    if (!at || !canSearch) return;
     setState('busy');
     try {
       const meters = Number(radius) * 1609;
@@ -90,7 +92,7 @@ export function HomePanel({
         .slice(0, 5)
     : [];
   const chip = 'rounded-full border px-4 py-2 hover:bg-[var(--cc-sky)]';
-  const useSheet = !hasMapsKey || state === 'failed';
+  const useSheet = !canSearch || state === 'failed';
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
@@ -146,7 +148,7 @@ export function HomePanel({
             />
             <button type="submit" disabled={!text.trim()} className={cn(primaryButton, 'shrink-0')}>Search</button>
           </form>
-          {hasMapsKey ? (
+          {canSearch ? (
             <div className="mt-3 flex flex-wrap gap-2">
               <Picker
                 label="Within"
@@ -170,7 +172,7 @@ export function HomePanel({
           {useSheet && state !== 'busy' ? (
             <div className="rounded-xl bg-[var(--cc-sun)] px-4 py-3">
               <p>
-                {hasMapsKey
+                {canSearch
                   ? 'Google did not answer this search.'
                   : 'Results from Google show here once a Google Maps key is added.'}
               </p>

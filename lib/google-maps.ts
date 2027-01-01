@@ -1,3 +1,6 @@
+import { authApi } from '@/lib/auth';
+import { samplePlaces, sampleTown } from '@/lib/sample-places';
+
 /** The few parts of the Google Maps JavaScript API the map page uses. */
 export interface LatLng {
   lat: number;
@@ -100,7 +103,11 @@ function read(places: GooglePlace[]): FoundPlace[] {
 
 const places = async () => (await (await loadGoogleMaps()).importLibrary('places')).Place;
 
+/** The demo workspace has sample places, so its search works without a key. */
+const samples = () => !hasMapsKey && !!authApi.getUser()?.isDemo;
+
 export async function findNearby(types: string[], center: LatLng, radius: number): Promise<FoundPlace[]> {
+  if (samples()) return samplePlaces(types[0], center);
   const found = await (
     await places()
   ).searchNearby({
@@ -113,6 +120,7 @@ export async function findNearby(types: string[], center: LatLng, radius: number
 }
 
 export async function findByText(textQuery: string, near?: { center: LatLng; radius: number }): Promise<FoundPlace[]> {
+  if (samples()) return near ? samplePlaces(textQuery, near.center) : sampleTown(textQuery);
   const found = await (
     await places()
   ).searchByText({

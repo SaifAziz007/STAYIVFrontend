@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { operationsSchema, type OperationsFormData } from '@/lib/validations/operations.schema';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient } from '@/lib/api-client';
+import { firstProblem, numberField } from '@/lib/form-fields';
 import { AlertCircle, CheckCircle2, Clock, LogOut, Ban, Phone, AlertTriangle, Percent } from 'lucide-react';
 
 interface OperationsFormProps {
@@ -65,8 +66,13 @@ export function OperationsForm({ propertyId, initialData, onSave }: OperationsFo
     }
   };
 
+  const onInvalid = (problems: FieldErrors<OperationsFormData>) => {
+    setSaveStatus('error');
+    setErrorMessage(firstProblem(problems));
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
       {/* Check-in Policy */}
       <Card>
         <CardHeader>
@@ -102,7 +108,7 @@ export function OperationsForm({ propertyId, initialData, onSave }: OperationsFo
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Early Check-in Fee ($)</Label>
-                <Input type="number" {...register('checkin.earlyCheckinFee', { valueAsNumber: true })} placeholder="e.g., 25" />
+                <Input type="number" {...register('checkin.earlyCheckinFee', numberField)} placeholder="e.g., 25" />
               </div>
               <div className="space-y-2">
                 <Label>Conditions</Label>
@@ -161,7 +167,7 @@ export function OperationsForm({ propertyId, initialData, onSave }: OperationsFo
           {watch('checkout.lateCheckoutAvailable') && (
             <div className="space-y-2">
               <Label>Late Check-out Fee ($)</Label>
-              <Input type="number" {...register('checkout.lateCheckoutFee', { valueAsNumber: true })} placeholder="e.g., 25" />
+              <Input type="number" {...register('checkout.lateCheckoutFee', numberField)} placeholder="e.g., 25" />
             </div>
           )}
           <div className="space-y-2">
@@ -249,7 +255,7 @@ export function OperationsForm({ propertyId, initialData, onSave }: OperationsFo
           </div>
           <div className="space-y-2">
             <Label>Response Time SLA (minutes)</Label>
-            <Input type="number" {...register('support.responseTimeSLA', { valueAsNumber: true })} placeholder="e.g., 15" />
+            <Input type="number" {...register('support.responseTimeSLA', numberField)} placeholder="e.g., 15" />
           </div>
         </CardContent>
       </Card>
@@ -292,7 +298,7 @@ export function OperationsForm({ propertyId, initialData, onSave }: OperationsFo
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Vendor Response SLA (hours)</Label>
-              <Input type="number" {...register('incidents.vendorResponseSLA', { valueAsNumber: true })} placeholder="e.g., 4" />
+              <Input type="number" {...register('incidents.vendorResponseSLA', numberField)} placeholder="e.g., 4" />
             </div>
           </div>
           <div className="space-y-2">
@@ -315,15 +321,15 @@ export function OperationsForm({ propertyId, initialData, onSave }: OperationsFo
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Weekly Discount (%)</Label>
-              <Input type="number" {...register('discounts.weeklyDiscount', { valueAsNumber: true })} placeholder="e.g., 10" />
+              <Input type="number" {...register('discounts.weeklyDiscount', numberField)} placeholder="e.g., 10" />
             </div>
             <div className="space-y-2">
               <Label>Monthly Discount (%)</Label>
-              <Input type="number" {...register('discounts.monthlyDiscount', { valueAsNumber: true })} placeholder="e.g., 20" />
+              <Input type="number" {...register('discounts.monthlyDiscount', numberField)} placeholder="e.g., 20" />
             </div>
             <div className="space-y-2">
               <Label>Gap Night Discount (%)</Label>
-              <Input type="number" {...register('discounts.gapNightDiscount', { valueAsNumber: true })} placeholder="e.g., 15" />
+              <Input type="number" {...register('discounts.gapNightDiscount', numberField)} placeholder="e.g., 15" />
             </div>
           </div>
           <div className="space-y-2">

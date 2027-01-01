@@ -23,14 +23,16 @@ export function Fit({ score, className }: { score: number; className?: string })
 /** Name of the site a claim comes from, opening the page itself. */
 export function Source({ url }: { url: string | null }) {
   if (!url || !/^https?:\/\//.test(url)) return null;
+  const site = new URL(url).hostname.replace(/^www\./, '');
   return (
     <a
-      href={url}
+      // Companies of the demo are made up and have no real website.
+      href={/\.example(\.com)?$/.test(site) ? `/sample?site=${site}` : url}
       target="_blank"
       rel="noopener noreferrer nofollow"
       className="inline-flex items-center gap-1 text-sm text-[var(--cc-mute)] underline underline-offset-4 hover:text-[var(--cc-ink)]"
     >
-      {new URL(url).hostname.replace(/^www\./, '')}
+      {site}
       <ExternalLink className="h-3 w-3 shrink-0" aria-label="opens in a new tab" />
     </a>
   );
