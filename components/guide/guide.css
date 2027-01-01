@@ -1,0 +1,84 @@
+/* Pages of the user guide (lib/guide.json). Laid out for 960px; below that the parts stack. */
+.guide {
+  --g-ink: #10262b;
+  --g-text: #33484d;
+  --g-line: #cfdadc;
+  --g-accent: #0b6b74;
+  container-type: inline-size;
+  max-width: 960px;
+  color: var(--g-ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.dark .guide {
+  --g-ink: #e6eef0;
+  --g-text: #b9c8cc;
+  --g-line: #3a4a4f;
+  --g-accent: #6cc7d0;
+}
+.guide a { color: var(--g-accent); text-decoration: underline; text-underline-offset: 2px; }
+.guide h3 { margin: 20px 0 8px; font-size: 17px; font-weight: 600; }
+.guide h4 { margin: 0 0 3px; font-weight: 600; }
+.guide p { margin: 3px 0; }
+.guide .guide-lead { margin: 2px 0 22px; max-width: 48rem; color: var(--g-text); }
+.guide strong, .guide b { font-weight: 600; }
+.guide .fig { position: relative; flex: none; max-width: 100%; border: 1px solid var(--g-line); border-radius: 8px; background: #fff; }
+.guide .fig img { display: block; width: 100%; height: 100%; max-width: none; border-radius: 7px; }
+.guide .ring { position: absolute; border: 2px solid #d2452d; border-radius: 7px; }
+.guide .pin { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #d2452d; color: #fff; font-size: 12.5px; font-weight: 700; line-height: 22px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+.guide .pin.st { position: static; flex: none; box-shadow: none; }
+.guide .split { display: flex; align-items: flex-start; gap: 28px; }
+.guide .side { flex: 1; min-width: 0; }
+.guide .two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.guide .steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.guide .steps li { display: flex; gap: 10px; }
+.guide .steps p { margin: 0; color: var(--g-text); }
+.guide .fig + .steps { margin-top: 14px; }
+.guide .notes { display: grid; gap: 22px; margin-top: 22px; border-top: 1px solid var(--g-line); padding-top: 14px; }
+.guide .tip { margin: 16px 0 0; border-radius: 8px; background: #fdf0c8; padding: 10px 14px; color: #10262b; }
+.guide .tip a, .guide .box a { color: #0b6b74; }
+.guide .tip p { margin: 2px 0 0; }
+.guide .flow { display: flex; align-items: stretch; gap: 8px; }
+.guide .arr { align-self: center; flex: none; color: #0e7c86; font-size: 24px; font-weight: 700; }
+.guide .box { flex: 1; border-radius: 10px; background: #eef3f4; padding: 12px 14px; color: #10262b; }
+.guide .box p { margin: 2px 0 0; color: #33484d; }
+.guide .box.a { background: #fde5dc; }
+.guide .box.b { background: #dcecef; }
+.guide .box.c { background: #fdf0c8; }
+.guide .box.d { background: #dcf0e4; }
+.guide .tall .box { padding: 18px 16px; }
+.guide .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.guide .card { border: 1px solid var(--g-line); border-radius: 10px; padding: 12px 14px; }
+.guide table { width: 100%; border-collapse: collapse; }
+.guide th { border-bottom: 2px solid #0e7c86; padding: 5px 10px 5px 0; color: var(--g-text); font-weight: 600; text-align: left; }
+.guide td { border-bottom: 1px solid var(--g-line); padding: 7px 10px 7px 0; vertical-align: top; }
+.guide .map { display: flex; align-items: stretch; gap: 12px; margin-bottom: 6px; }
+.guide .map .col { flex: 1; border-radius: 12px; background: #eef3f4; padding: 18px; color: #10262b; }
+.guide .map .col.b { background: #fdf0c8; }
+.guide .map .col.t { background: #0b4f5a; color: #fff; }
+.guide .map h4 { margin-bottom: 8px; font-size: 16px; }
+.guide .map .mid { align-self: center; }
+.guide .map .m { color: #4b4428; font-size: 14px; }
+.guide .chip { display: inline-block; margin: 0 5px 6px 0; border-radius: 20px; padding: 3px 11px; color: #10262b; }
+.guide .c1 { background: #fcd3c2; }
+.guide .c2 { background: #c9dcf7; }
+.guide .c3 { background: #c3ebdf; }
+.guide .c4 { background: #d5dcde; }
+.guide .money { display: flex; align-items: center; gap: 14px; }
+.guide .money .stack { display: grid; flex: 1.7; gap: 6px; }
+.guide .money .stack .box { display: flex; align-items: baseline; gap: 10px; padding: 7px 14px; }
+.guide .money .box.big { padding: 26px 16px; }
+.guide .phone { flex: none; aspect-ratio: 390 / 844; overflow: hidden; border: 6px solid #17282c; border-radius: 24px; }
+.guide .phone img { display: block; width: 100%; }
+.guide kbd { border: 1px solid #9fb0b4; border-radius: 4px; padding: 0 5px; font-family: inherit; font-size: 13px; }
+.guide ul.q { margin: 0; padding-left: 18px; list-style: disc; }
+.guide ul.q li { margin: 4px 0; }
+
+/* !important: the widths and columns of single pages are inline styles. */
+@container (max-width: 860px) {
+  .guide-body .split, .guide-body .money, .guide-body .flow, .guide-body .map { flex-direction: column; align-items: stretch; }
+  .guide-body .two, .guide-body .grid3, .guide-body .notes, .guide-body [style*='grid-template-columns'] { grid-template-columns: minmax(0, 1fr) !important; }
+  .guide-body .split > div:not(.fig, .phone) { width: 100% !important; }
+  .guide-body .phone { align-self: center; }
+  .guide-body .arr, .guide-body .mid { align-self: center; transform: rotate(90deg); }
+}

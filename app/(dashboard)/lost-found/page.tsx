@@ -10,6 +10,8 @@ import { useToast } from '@/hooks/use-toast';
 import { ImageGalleryModal } from '@/components/image-gallery-modal';
 import { cn } from '@/lib/utils';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { AddButton } from '@/components/ops/add-entry';
+import { StayLine } from '@/components/ops/stay-line';
 import { ScanChatsButton } from '@/components/ops/ai-actions';
 import { resolvePropertyNameFromRecord } from '@/lib/reservation-property-display';
 
@@ -148,6 +150,7 @@ export default function LostAndFoundPage() {
     return (
       <div className="flex flex-wrap items-center gap-3">
       <ScanChatsButton onDone={loadEntries} />
+      <AddButton kind="lost" onAdded={loadEntries} />
       <div className="flex flex-wrap items-center gap-3 px-4 py-2 bg-purple-50 dark:bg-purple-950/40 rounded-lg border border-purple-200 dark:border-purple-800/60 max-w-full">
         <Package className="h-5 w-5 text-purple-600 dark:text-purple-400 shrink-0" />
         <span className="text-2xl font-bold text-gray-900 dark:text-foreground">{filteredEntries.length}</span>
@@ -331,16 +334,7 @@ export default function LostAndFoundPage() {
                     <CardTitle className="text-xl text-card-foreground">{entry.guestName}</CardTitle>
                     <CardDescription className="mt-2 text-muted-foreground">
                       <div className="flex items-center gap-4 flex-wrap">
-                        <div className="flex items-center gap-1">
-                          <Calendar className="h-4 w-4" />
-                          <span>
-                            {formatDate(entry.arrivalDate)} - {formatDate(entry.departureDate)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Users className="h-4 w-4" />
-                          <span>{entry.numberOfGuests} guests</span>
-                        </div>
+                        <StayLine from={entry.arrivalDate} to={entry.departureDate} guests={entry.numberOfGuests} />
                         {propertyLabel && (
                           <span className="text-sm">📍 {propertyLabel}</span>
                         )}
@@ -392,12 +386,13 @@ export default function LostAndFoundPage() {
                   )}
 
                   {/* Description */}
-                  {entry.description && (
+                  {(entry.itemName || entry.location || entry.description) && (
                     <div className="bg-purple-50 dark:bg-purple-950/35 rounded-lg p-4 border border-purple-100/80 dark:border-purple-900/50">
                       <h4 className="text-sm font-semibold text-gray-900 dark:text-foreground mb-2">
-                        Item Description
+                        {entry.itemName || 'Item'}
                       </h4>
-                      <p className="text-sm text-gray-700 dark:text-neutral-300">{entry.description}</p>
+                      {entry.location && <p className="text-sm text-gray-700 dark:text-neutral-300">Where: {entry.location}</p>}
+                      {entry.description && <p className="text-sm text-gray-700 dark:text-neutral-300">{entry.description}</p>}
                     </div>
                   )}
 

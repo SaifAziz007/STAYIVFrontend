@@ -6,6 +6,17 @@ export interface Property {
   createdAt: string;
   updatedAt: string;
   propertySheet?: PropertySheet;
+  /** The listing as the booking system sent it, as JSON text. */
+  hospitableRawData?: string | null;
+}
+
+/** What guests see on the booking sites. StayIV itself shows the internal name. */
+export function guestTitle(property: Property): string | undefined {
+  try {
+    return JSON.parse(property.hospitableRawData ?? '{}').public_name || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface PropertySheet {

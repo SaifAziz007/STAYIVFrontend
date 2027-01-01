@@ -13,6 +13,10 @@ import { ImageGalleryModal } from '@/components/image-gallery-modal';
 import { cn } from '@/lib/utils';
 import { isSameDay } from 'date-fns';
 import { usePageHeader } from '@/components/layout/page-header-context';
+import { usd } from '@/components/dashboard/ui';
+import { AddButton } from '@/components/ops/add-entry';
+import { StayLine } from '@/components/ops/stay-line';
+import { WorkBar } from '@/components/teamwork/work-bar';
 import { ClaimDrawer } from '@/components/ops/ai-actions';
 import { Sparkles } from 'lucide-react';
 import { resolvePropertyNameFromRecord } from '@/lib/reservation-property-display';
@@ -178,6 +182,8 @@ export default function ClaimedChatsPage() {
   const claimedHeaderActions = useMemo(() => {
     if (loading) return null;
     return (
+      <div className="flex flex-wrap items-center gap-3">
+      <AddButton kind="claim" onAdded={loadClaimedChats} />
       <div className="flex flex-wrap items-center gap-3 px-4 py-2 bg-blue-50 dark:bg-blue-950/40 rounded-lg border border-blue-200 dark:border-blue-800/60 max-w-full">
         <Flag className="h-5 w-5 text-blue-600 dark:text-blue-400 shrink-0" />
         <span className="text-2xl font-bold text-gray-900 dark:text-foreground">{filteredClaimedChats.length}</span>
@@ -188,6 +194,7 @@ export default function ClaimedChatsPage() {
               ? 'Total Claims'
               : `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)} Claims`}
         </span>
+      </div>
       </div>
     );
   }, [loading, filteredClaimedChats.length, selectedDueDate, statusFilter]);
@@ -440,16 +447,7 @@ export default function ClaimedChatsPage() {
                     <CardTitle className="text-xl text-card-foreground">{chat.guestName}</CardTitle>
                     <CardDescription className="mt-2 text-muted-foreground">
                       <div className="flex items-center gap-4 flex-wrap">
-                        <div className="flex items-center gap-1">
-                          <Calendar className="h-4 w-4" />
-                          <span>
-                            {formatDate(chat.arrivalDate)} - {formatDate(chat.departureDate)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Users className="h-4 w-4" />
-                          <span>{chat.numberOfGuests} guests</span>
-                        </div>
+                        <StayLine from={chat.arrivalDate} to={chat.departureDate} guests={chat.numberOfGuests} />
                         {propertyLabel && (
                           <span className="text-sm">📍 {propertyLabel}</span>
                         )}
@@ -482,6 +480,7 @@ export default function ClaimedChatsPage() {
 
               <CardContent>
                 <div className="space-y-4">
+                  <WorkBar lazy type="claim" id={chat.id} about={[chat.guestName, propertyLabel].filter(Boolean).join(', ')} />
                   {/* Contact Information */}
                   {(chat.guestEmail || chat.guestPhone) && (
                     <div className="bg-gray-50 dark:bg-muted rounded-lg p-4 border border-transparent dark:border-border/60">
@@ -504,7 +503,7 @@ export default function ClaimedChatsPage() {
                   )}
 
                   {/* Claim Details */}
-                  {(chat.claimReason || chat.notes) && (
+                  {(chat.claimReason || chat.notes || chat.claimAmount != null) && (
                     <div className="bg-blue-50 dark:bg-blue-950/35 rounded-lg p-4 border border-blue-100/80 dark:border-blue-900/50">
                       <h4 className="text-sm font-semibold text-gray-900 dark:text-foreground mb-2">
                         Claim Details
@@ -512,6 +511,11 @@ export default function ClaimedChatsPage() {
                       {chat.claimReason && (
                         <p className="text-sm text-gray-700 dark:text-neutral-300 mb-2">
                           <span className="font-medium text-foreground">Reason:</span> {chat.claimReason}
+                        </p>
+                      )}
+                      {chat.claimAmount != null && (
+                        <p className="text-sm text-gray-700 dark:text-neutral-300 mb-2">
+                          <span className="font-medium text-foreground">Amount:</span> {usd(chat.claimAmount)}
                         </p>
                       )}
                       {chat.notes && (

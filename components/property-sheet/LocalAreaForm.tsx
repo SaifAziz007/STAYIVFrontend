@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { localAreaSchema, type LocalAreaFormData } from '@/lib/validations/local-area.schema';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient } from '@/lib/api-client';
+import { firstProblem, numberField } from '@/lib/form-fields';
 import { AlertCircle, CheckCircle2, Car, Bus, ShoppingCart, UtensilsCrossed, Plus, Trash2, MapPin } from 'lucide-react';
 
 interface LocalAreaFormProps {
@@ -64,8 +65,13 @@ export function LocalAreaForm({ propertyId, initialData, onSave }: LocalAreaForm
     }
   };
 
+  const onInvalid = (problems: FieldErrors<LocalAreaFormData>) => {
+    setSaveStatus('error');
+    setErrorMessage(firstProblem(problems));
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
       {/* Parking Summary */}
       <Card>
         <CardHeader>
@@ -94,7 +100,7 @@ export function LocalAreaForm({ propertyId, initialData, onSave }: LocalAreaForm
                 <Input {...register(`parkingOptions.${index}.location`)} placeholder="Address" />
                 <Input {...register(`parkingOptions.${index}.pricing`)} placeholder="$1/hr" />
                 <div className="flex gap-2">
-                  <Input type="number" {...register(`parkingOptions.${index}.walkingMinutes`, { valueAsNumber: true })} placeholder="Walk min" />
+                  <Input type="number" {...register(`parkingOptions.${index}.walkingMinutes`, numberField)} placeholder="Walk min" />
                   <Button type="button" variant="ghost" size="sm" onClick={() => removeParking(index)}>
                     <Trash2 className="h-4 w-4 text-red-500" />
                   </Button>
@@ -140,7 +146,7 @@ export function LocalAreaForm({ propertyId, initialData, onSave }: LocalAreaForm
           {transitFields.map((field, index) => (
             <div key={field.id} className="grid grid-cols-1 md:grid-cols-3 gap-2 p-3 bg-gray-50 dark:bg-muted rounded-lg border border-transparent dark:border-border/60">
               <Input {...register(`transitStops.${index}.stopName`)} placeholder="Stop name" />
-              <Input type="number" {...register(`transitStops.${index}.walkingMinutes`, { valueAsNumber: true })} placeholder="Walk min" />
+              <Input type="number" {...register(`transitStops.${index}.walkingMinutes`, numberField)} placeholder="Walk min" />
               <div className="flex gap-2">
                 <Input {...register(`transitStops.${index}.typicalTimeToDowntown`)} placeholder="Time to downtown" />
                 <Button type="button" variant="ghost" size="sm" onClick={() => removeTransit(index)}>
@@ -168,9 +174,9 @@ export function LocalAreaForm({ propertyId, initialData, onSave }: LocalAreaForm
           {groceryFields.map((field, index) => (
             <div key={field.id} className="grid grid-cols-1 md:grid-cols-3 gap-2 p-3 bg-gray-50 dark:bg-muted rounded-lg border border-transparent dark:border-border/60">
               <Input {...register(`groceryStores.${index}.name`)} placeholder="Store name" />
-              <Input type="number" {...register(`groceryStores.${index}.walkingMinutes`, { valueAsNumber: true })} placeholder="Walk min" />
+              <Input type="number" {...register(`groceryStores.${index}.walkingMinutes`, numberField)} placeholder="Walk min" />
               <div className="flex gap-2">
-                <Input type="number" {...register(`groceryStores.${index}.drivingMinutes`, { valueAsNumber: true })} placeholder="Drive min" />
+                <Input type="number" {...register(`groceryStores.${index}.drivingMinutes`, numberField)} placeholder="Drive min" />
                 <Button type="button" variant="ghost" size="sm" onClick={() => removeGrocery(index)}>
                   <Trash2 className="h-4 w-4 text-red-500" />
                 </Button>
@@ -195,7 +201,7 @@ export function LocalAreaForm({ propertyId, initialData, onSave }: LocalAreaForm
           {restaurantFields.map((field, index) => (
             <div key={field.id} className="grid grid-cols-1 md:grid-cols-3 gap-2 p-3 bg-gray-50 dark:bg-muted rounded-lg border border-transparent dark:border-border/60">
               <Input {...register(`restaurants.${index}.name`)} placeholder="Restaurant name" />
-              <Input type="number" {...register(`restaurants.${index}.walkingMinutes`, { valueAsNumber: true })} placeholder="Walk min" />
+              <Input type="number" {...register(`restaurants.${index}.walkingMinutes`, numberField)} placeholder="Walk min" />
               <div className="flex gap-2">
                 <Input {...register(`restaurants.${index}.notes`)} placeholder="Cuisine / notes" />
                 <Button type="button" variant="ghost" size="sm" onClick={() => removeRestaurant(index)}>

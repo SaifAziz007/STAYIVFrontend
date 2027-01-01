@@ -14,6 +14,7 @@ export interface PendingPayment {
   checkInDate?: string;
   checkOutDate?: string;
   numberOfGuests?: number;
+  dueAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

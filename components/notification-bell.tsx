@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useNotifications } from '@/hooks/useNotifications';
 import { authApi } from '@/lib/auth';
 import type { AppNotification } from '@/lib/notifications-api';
+import { announceWorkChange } from '@/lib/teamwork-api';
 import { cn } from '@/lib/utils';
 
 function iconFor(type: string) {
@@ -41,6 +42,7 @@ export default function NotificationBell() {
   const handleIncoming = useCallback(
     (notification: AppNotification) => {
       toast({ title: notification.title, description: notification.body ?? undefined });
+      if (/^(work|approval)_/.test(notification.type)) announceWorkChange();
     },
     [toast],
   );

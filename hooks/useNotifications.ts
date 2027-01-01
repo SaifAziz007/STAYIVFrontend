@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { getSocketBaseUrl } from '@/lib/socket-url';
+import { TRACKER_CHANGED } from '@/lib/trackers-api';
 import { notificationsApi, type AppNotification } from '@/lib/notifications-api';
 
 interface UseNotificationsOptions {
@@ -66,6 +67,10 @@ export function useNotifications({ userId, onIncoming }: UseNotificationsOptions
 
     socket.on('notification-count', ({ unreadCount: count }: { unreadCount: number }) => {
       setUnreadCount(count);
+    });
+
+    socket.on('tracker-changed', (detail: { trackerId: string }) => {
+      window.dispatchEvent(new CustomEvent(TRACKER_CHANGED, { detail }));
     });
 
     return () => {

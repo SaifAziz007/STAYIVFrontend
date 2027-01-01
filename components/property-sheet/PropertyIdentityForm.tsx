@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { propertySheetsApi } from '@/lib/properties-api';
 import { propertyIdentitySchema, PropertyIdentityFormData } from '@/lib/validations/property.schema';
+import { numberField } from '@/lib/form-fields';
 import { Save, AlertCircle } from 'lucide-react';
 import PhotoUploader from './PhotoUploader';
 
@@ -115,10 +116,10 @@ export default function PropertyIdentityForm({
       {/* Property Name & Type */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-2">
-          <Label htmlFor="propertyName">Property Name *</Label>
+          <Label htmlFor="propertyName">Internal name *</Label>
           <Input
             id="propertyName"
-            placeholder="e.g., Cozy Downtown Apartment"
+            placeholder="e.g., MIA-101"
             {...register('propertyName')}
           />
           {errors.propertyName && (
@@ -238,7 +239,7 @@ export default function PropertyIdentityForm({
               type="number"
               min="1"
               max="20"
-              {...register('specifications.bedrooms', { valueAsNumber: true })}
+              {...register('specifications.bedrooms', numberField)}
             />
             {errors.specifications?.bedrooms && (
               <p className="text-sm text-red-600">{errors.specifications.bedrooms.message}</p>
@@ -253,7 +254,7 @@ export default function PropertyIdentityForm({
               min="1"
               max="10"
               step="0.5"
-              {...register('specifications.bathrooms', { valueAsNumber: true })}
+              {...register('specifications.bathrooms', numberField)}
             />
             {errors.specifications?.bathrooms && (
               <p className="text-sm text-red-600">{errors.specifications.bathrooms.message}</p>
@@ -267,7 +268,7 @@ export default function PropertyIdentityForm({
               type="number"
               min="1"
               max="50"
-              {...register('specifications.maxGuests', { valueAsNumber: true })}
+              {...register('specifications.maxGuests', numberField)}
             />
             {errors.specifications?.maxGuests && (
               <p className="text-sm text-red-600">{errors.specifications.maxGuests.message}</p>
@@ -281,10 +282,7 @@ export default function PropertyIdentityForm({
               type="number"
               min="1"
               placeholder="Optional"
-              {...register('specifications.squareFeet', { 
-                valueAsNumber: true,
-                setValueAs: v => v === '' ? undefined : Number(v)
-              })}
+              {...register('specifications.squareFeet', numberField)}
             />
           </div>
         </div>

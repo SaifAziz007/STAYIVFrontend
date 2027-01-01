@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { rulesSchema, type RulesFormData } from '@/lib/validations/rules.schema';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient } from '@/lib/api-client';
+import { firstProblem, numberField } from '@/lib/form-fields';
 import { AlertCircle, CheckCircle2, Volume2, Cigarette, PawPrint, PartyPopper, LogOut, Plus, Trash2 } from 'lucide-react';
 
 interface RulesFormProps {
@@ -62,8 +63,13 @@ export function RulesForm({ propertyId, initialData, onSave }: RulesFormProps) {
     }
   };
 
+  const onInvalid = (problems: FieldErrors<RulesFormData>) => {
+    setSaveStatus('error');
+    setErrorMessage(firstProblem(problems));
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
       {/* Noise Rules */}
       <Card>
         <CardHeader>
@@ -142,7 +148,7 @@ export function RulesForm({ propertyId, initialData, onSave }: RulesFormProps) {
           {!watch('smoking.smokingAllowed') && (
             <div className="space-y-2">
               <Label>Smoking Violation Fine ($)</Label>
-              <Input type="number" {...register('smoking.smokingFineAmount', { valueAsNumber: true })} placeholder="e.g., 250" />
+              <Input type="number" {...register('smoking.smokingFineAmount', numberField)} placeholder="e.g., 250" />
             </div>
           )}
           <div className="space-y-2">
@@ -177,11 +183,11 @@ export function RulesForm({ propertyId, initialData, onSave }: RulesFormProps) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Pet Fee ($/night)</Label>
-                  <Input type="number" {...register('pets.petFeePerNight', { valueAsNumber: true })} placeholder="e.g., 25" />
+                  <Input type="number" {...register('pets.petFeePerNight', numberField)} placeholder="e.g., 25" />
                 </div>
                 <div className="space-y-2">
                   <Label>Max Pet Weight (lbs)</Label>
-                  <Input type="number" {...register('pets.maxPetWeight', { valueAsNumber: true })} placeholder="e.g., 50" />
+                  <Input type="number" {...register('pets.maxPetWeight', numberField)} placeholder="e.g., 50" />
                 </div>
               </div>
               <div className="space-y-2">
@@ -219,7 +225,7 @@ export function RulesForm({ propertyId, initialData, onSave }: RulesFormProps) {
           </div>
           <div className="space-y-2">
             <Label>Max Occupancy</Label>
-            <Input type="number" {...register('parties.maxOccupancy', { valueAsNumber: true })} placeholder="e.g., 10" />
+            <Input type="number" {...register('parties.maxOccupancy', numberField)} placeholder="e.g., 10" />
           </div>
           <div className="space-y-2">
             <Label>Party Notes</Label>
@@ -282,7 +288,7 @@ export function RulesForm({ propertyId, initialData, onSave }: RulesFormProps) {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label>Minimum Stay (nights)</Label>
-            <Input type="number" {...register('minimumStay', { valueAsNumber: true })} placeholder="e.g., 2" />
+            <Input type="number" {...register('minimumStay', numberField)} placeholder="e.g., 2" />
           </div>
           <div className="space-y-2">
             <Label>General Rules Summary</Label>

@@ -1,5 +1,5 @@
 import apiClient from './api-client';
-import type { AppScreenKey } from './route-permissions';
+import { mayView, type AppScreenKey } from './route-permissions';
 
 export interface User {
   id: string;
@@ -33,7 +33,7 @@ export interface RegisterData {
 export function canViewScreen(user: User | null, screen: AppScreenKey): boolean {
   if (!user) return false;
   if (user.role === 'ADMIN') return true;
-  return user.permissions?.[screen] === true;
+  return mayView(user.permissions, screen);
 }
 
 export const authApi = {

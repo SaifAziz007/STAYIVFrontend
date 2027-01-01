@@ -11,6 +11,7 @@ import SectionTabs from '@/components/layout/SectionTabs';
 import DemoBanner from '@/components/layout/DemoBanner';
 import CommandPalette from '@/components/layout/CommandPalette';
 import { homeFor } from '@/lib/navigation';
+import { onSidebarHidden } from '@/lib/sidebar';
 import { Toaster } from 'sonner';
 
 export default function DashboardLayout({
@@ -26,6 +27,12 @@ export default function DashboardLayout({
   useEffect(() => {
     setSidebarCollapsed(localStorage.getItem('sidebarCollapsed') === 'true');
   }, []);
+
+  // A page such as the open chat can fold the menu without changing the saved choice.
+  useEffect(
+    () => onSidebarHidden((hidden) => setSidebarCollapsed(hidden || localStorage.getItem('sidebarCollapsed') === 'true')),
+    [],
+  );
 
   const toggleSidebar = () => {
     setSidebarCollapsed((prev) => {

@@ -117,20 +117,19 @@ export default function ReviewsPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <Star className="h-5 w-5 text-yellow-400 fill-yellow-400" />
-                    <span className="text-sm font-semibold text-gray-900 dark:text-foreground">
-                      {property.averageRating 
-                        ? `${property.averageRating} stars`
-                        : 'No reviews yet'
-                      }
-                    </span>
+                {property.totalReviews ? (
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <Star className="h-5 w-5 text-yellow-400 fill-yellow-400" />
+                      <span className="text-sm font-semibold text-gray-900 dark:text-foreground">
+                        {property.averageRating} stars
+                      </span>
+                    </div>
+                    <div className="text-sm text-gray-500 dark:text-muted-foreground font-medium">
+                      {property.totalReviews === 1 ? '1 review' : `${property.totalReviews} reviews`}
+                    </div>
                   </div>
-                  <div className="text-sm text-gray-500 dark:text-muted-foreground font-medium">
-                    {property.totalReviews || 0} reviews
-                  </div>
-                </div>
+                ) : null}
                 <Button
                   variant="outline"
                   size="sm"

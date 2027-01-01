@@ -1,319 +1,369 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import Link from 'next/link';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowDown, ArrowUp, Download } from 'lucide-react';
+import { toast } from 'sonner';
+import { CHANNEL_COLORS, ChannelMark } from '@/components/calendar/home-row';
+import { Empty, Face, formatDay, plural, primaryButton, quietButton, THEME } from '@/components/dashboard/ui';
+import { money } from '@/components/inbox/details-pane';
+import { Picker, SearchBox } from '@/components/inbox/picker';
+import { usePageHeader } from '@/components/layout/page-header-context';
+import { WorkDrawer } from '@/components/teamwork/shared';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Loader2, CalendarDays, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { localToday } from '@/lib/dashboard-api';
+import { saveCsv, toCsv } from '@/lib/csv';
+import { chatLink } from '@/lib/inbox-api';
+import { errorMessage } from '@/lib/ops-api';
 import {
   reservationsApi,
+  type Attention,
+  type ReservationList,
+  type ReservationQuery,
   type ReservationRow,
-  type ReservationsListParams,
+  type SortKey,
 } from '@/lib/reservations-api';
-import { useToast } from '@/hooks/use-toast';
-import { usePageHeader } from '@/components/layout/page-header-context';
+import { cn } from '@/lib/utils';
 
-export default function ReservationsPage() {
-  const { toast } = useToast();
-  const [rows, setRows] = useState<ReservationRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
-  const [total, setTotal] = useState(0);
-  const limit = 10;
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] =
-    useState<NonNullable<ReservationsListParams['sortBy']>>('arrivalDate');
-  const [order, setOrder] = useState<'asc' | 'desc'>('desc');
-  const [checkInFrom, setCheckInFrom] = useState('');
-  const [checkInTo, setCheckInTo] = useState('');
+const PAGE = 50;
+const WHEN = [
+  { value: 'current', label: 'Now and coming up' },
+  { value: 'in_house', label: 'In the home now' },
+  { value: 'arriving_today', label: 'Arriving today' },
+  { value: 'leaving_today', label: 'Leaving today' },
+  { value: 'next_7_days', label: 'Arriving in the next 7 days' },
+  { value: 'upcoming', label: 'Coming up' },
+  { value: 'past', label: 'Stay is over' },
+  { value: 'all', label: 'All dates' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+const ATTENTION: { value: Attention; label: string }[] = [
+  { value: 'waiting', label: 'Guest is waiting' },
+  { value: 'payment', label: 'Payment open' },
+  { value: 'issue', label: 'Problem at the home' },
+  { value: 'pets', label: 'Brings a pet' },
+  { value: 'rule', label: 'Reply against a rule' },
+];
+const attentionLabel = (value: Attention) => ATTENTION.find((a) => a.value === value)?.label ?? value;
 
+const COLUMNS: { key: SortKey | null; label: string; className?: string }[] = [
+  { key: 'guest', label: 'Guest' },
+  { key: 'home', label: 'Home' },
+  { key: 'arrival', label: 'Stay' },
+  { key: 'nights', label: 'Nights', className: 'text-right' },
+  { key: null, label: 'Guests' },
+  { key: null, label: 'Needs attention' },
+  { key: 'total', label: 'Total', className: 'text-right' },
+];
+
+function party(r: ReservationRow): string {
+  return [
+    plural(r.adults + r.children, 'guest'),
+    r.infants ? plural(r.infants, 'infant') : '',
+    r.pets ? plural(r.pets, 'pet') : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+const stayText = (r: ReservationRow) =>
+  r.arrival && r.departure ? `${formatDay(r.arrival)} to ${formatDay(r.departure)}` : 'No dates';
+
+function csvOf(rows: ReservationRow[]): string {
+  const head = ['Code', 'Guest', 'Home', 'Channel', 'Arrives', 'Leaves', 'Nights', 'Adults', 'Children', 'Infants', 'Pets', 'Total', 'Currency', 'Needs attention'];
+  return toCsv(head, rows.map((r) => [
+      r.code, r.guestName, r.homeName, r.channel, r.arrival, r.departure, r.nights, r.adults, r.children, r.infants, r.pets, r.total, r.currency,
+      r.attention.map(attentionLabel).join('; '),
+    ]),
+  );
+}
+
+function AttentionTags({ row }: { row: ReservationRow }) {
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {row.attention.map((a) => (
+        <span
+          key={a}
+          className={cn(
+            'whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm',
+            a === 'pets' ? 'bg-[var(--cc-sky)]' : a === 'issue' || a === 'payment' ? 'bg-[var(--cc-sun)]' : 'bg-[var(--cc-rose)]',
+          )}
+        >
+          {attentionLabel(a)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function StayDrawer({ row, onClose }: { row: ReservationRow; onClose: () => void }) {
+  const lines: [string, string][] = [
+    ['Arrives', row.arrival ? formatDay(row.arrival, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : 'Not known'],
+    ['Leaves', row.departure ? formatDay(row.departure, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : 'Not known'],
+    ['Nights', String(row.nights ?? '')],
+    ['Guests', party(row)],
+    ['Booked on', row.channel],
+    ['Code', row.code ?? ''],
+    ['Total', row.total ? money(row.total, row.currency) : ''],
+    ['Per night', row.total && row.nights ? money(Math.round(row.total / row.nights), row.currency) : ''],
+    ['Mood', row.mood ?? ''],
+  ];
+  return (
+    <WorkDrawer
+      title={row.guestName}
+      subtitle={row.homeName}
+      onClose={onClose}
+      footer={
+        <>
+          {row.arrival ? (
+            <Link href="/calendar" className={quietButton}>Open the calendar</Link>
+          ) : null}
+          {row.chat ? (
+            <Link href={chatLink(row.chat, 'reservation')} className={primaryButton}>Open the chat</Link>
+          ) : null}
+        </>
+      }
+    >
+      {row.state === 'cancelled' ? <p className="font-semibold text-[var(--cc-hot)]">This booking is cancelled.</p> : null}
+      {row.attention.length ? <AttentionTags row={row} /> : null}
+      <dl>
+        {lines
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-4 border-t border-[var(--cc-line)] py-2.5">
+              <dt className="text-[var(--cc-mute)]">{label}</dt>
+              <dd className="text-right font-semibold">{value}</dd>
+            </div>
+          ))}
+      </dl>
+    </WorkDrawer>
+  );
+}
+
+function Reservations() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const text = params.toString();
+  const get = (key: string) => params.get(key) ?? '';
+  const listOf = (key: string) => get(key).split(',').filter(Boolean);
+  const when = WHEN.find((w) => w.value === params.get('when'))?.value ?? 'current';
+  const sort = (params.get('sort') as SortKey) || 'arrival';
+  // Finished stays read best from the newest down.
+  const order = (params.get('order') as 'asc' | 'desc') || (['past', 'all', 'cancelled'].includes(when) ? 'desc' : 'asc');
+
+  const [list, setList] = useState<ReservationList | null>(null);
+  const [options, setOptions] = useState<Awaited<ReturnType<typeof reservationsApi.options>> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [count, setCount] = useState({ text, size: PAGE });
+  const [open, setOpen] = useState<ReservationRow | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const size = count.text === text ? count.size : PAGE;
+
+  const query = useMemo((): ReservationQuery => {
+    const p = new URLSearchParams(text);
+    const value = (key: string) => p.get(key) || undefined;
+    return {
+      period: when === 'cancelled' ? 'all' : when,
+      status: when === 'cancelled' ? 'cancelled' : undefined,
+      from: value('from'),
+      to: value('to'),
+      homes: value('homes'),
+      channels: value('channels'),
+      attention: value('attention'),
+      search: value('search'),
+      sort,
+      order,
+      limit: size,
+    };
+  }, [text, when, sort, order, size]);
+
+  const set = (patch: Record<string, string | string[]>) => {
+    const next = new URLSearchParams(text);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value.length) next.set(key, String(value));
+      else next.delete(key);
+    }
+    router.replace(`/reservations${next.size ? `?${next}` : ''}`, { scroll: false });
+  };
+
+  const turn = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++turn.current;
     try {
-      setLoading(true);
-      const res = await reservationsApi.list({
-        page,
-        limit,
-        search: search || undefined,
-        sortBy,
-        order,
-        checkInFrom: checkInFrom || undefined,
-        checkInTo: checkInTo || undefined,
-      });
-      setRows(res.data);
-      setTotalPages(res.totalPages);
-      setTotal(res.total);
+      const next = await reservationsApi.list(query);
+      if (mine !== turn.current) return;
+      setList(next);
+      setError(null);
     } catch (e) {
-      console.error(e);
-      toast({
-        title: 'Error',
-        description: 'Failed to load reservations',
-        variant: 'destructive',
-      });
-    } finally {
-      setLoading(false);
+      if (mine === turn.current) setError(errorMessage(e, 'The reservations did not load.'));
     }
-    // toast must NOT be in deps — useToast() returns a new reference each render and causes an infinite fetch loop.
-  }, [page, limit, search, sortBy, order, checkInFrom, checkInTo]);
-
+  }, [query]);
   useEffect(() => {
-    load();
+    const first = setTimeout(() => void load(), 0);
+    return () => clearTimeout(first);
   }, [load]);
+  useEffect(() => {
+    reservationsApi
+      .options()
+      .then(setOptions)
+      .catch(() => {
+        // The home and channel dropdowns stay empty; the rest still works.
+      });
+  }, []);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPage(1);
-    setSearch(searchInput.trim());
-  };
-
-  const toggleSort = (field: NonNullable<ReservationsListParams['sortBy']>) => {
-    setPage(1);
-    if (sortBy === field) {
-      setOrder((o) => (o === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortBy(field);
-      setOrder('desc');
+  const exportCsv = useCallback(async () => {
+    setExporting(true);
+    try {
+      const all = await reservationsApi.list({ ...query, limit: 5000 });
+      saveCsv(`reservations-${localToday()}.csv`, csvOf(all.data));
+      if (all.total > all.data.length) toast.warning(`The file has the first ${all.data.length} of ${all.total} reservations. Filter them to get the rest.`);
+    } catch (e) {
+      toast.error(errorMessage(e, 'The file could not be made.'));
+    } finally {
+      setExporting(false);
     }
-  };
+  }, [query]);
+  const actions = useMemo(
+    () => (
+      <Button variant="outline" disabled={exporting} onClick={() => void exportCsv()}>
+        <Download className="mr-2 h-4 w-4" />
+        {exporting ? 'Making the file…' : 'Download list'}
+      </Button>
+    ),
+    [exporting, exportCsv],
+  );
+  usePageHeader({ title: 'Reservations', description: 'Find any booking and see what needs attention', actions });
 
-  usePageHeader({
-    title: 'Reservations',
-    description: 'Bookings synced from your channels — search, filter by stay dates, and sort',
-  });
+  const filtered = ['when', 'from', 'to', 'homes', 'channels', 'attention', 'search'].some((key) => params.get(key));
+  const sum = list?.summary;
+  const figures = sum
+    ? [
+        [sum.bookings.toLocaleString('en-US'), sum.bookings === 1 ? 'booking' : 'bookings'],
+        [sum.nights.toLocaleString('en-US'), sum.nights === 1 ? 'night' : 'nights'],
+        ...(sum.money && !sum.money.mixed
+          ? [
+              [money(Math.round(sum.money.total), sum.money.currency), 'booked in total'],
+              ...(sum.money.perNight ? [[money(Math.round(sum.money.perNight), sum.money.currency), 'average per night']] : []),
+            ]
+          : []),
+      ]
+    : [];
 
   return (
-    <div className="container mx-auto p-6 max-w-7xl">
-      <Card className="border-gray-200 mb-6">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Filters</CardTitle>
-          <CardDescription>Search guests and properties; optional check-in date range</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="Guest, property, code, or channel…"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-            <Button type="submit" variant="secondary">
-              Search
-            </Button>
-          </form>
-          <div className="flex flex-wrap gap-3 items-end">
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-500 dark:text-neutral-400">Check-in from</label>
-              <Input
-                type="date"
-                value={checkInFrom}
-                onChange={(e) => {
-                  setPage(1);
-                  setCheckInFrom(e.target.value);
-                }}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-500 dark:text-neutral-400">Check-in to</label>
-              <Input
-                type="date"
-                value={checkInTo}
-                onChange={(e) => {
-                  setPage(1);
-                  setCheckInTo(e.target.value);
-                }}
-              />
-            </div>
-            {(checkInFrom || checkInTo) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setPage(1);
-                  setCheckInFrom('');
-                  setCheckInTo('');
-                }}
-              >
-                Clear dates
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+    <div className={cn(THEME, CHANNEL_COLORS, 'text-[15px] leading-normal text-[var(--cc-ink)]')}>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={get('search')} onChange={(search) => set({ search })} placeholder="Search guest, home or code" className="w-64" />
+        <Picker label="When" any={null} choices={WHEN} selected={[when]} onChange={([value]) => set({ when: value === 'current' ? '' : value, order: '' })} />
+        <Picker label="Home" any="Every home" multiple choices={(options?.homes ?? []).map((h) => ({ value: h.key, label: h.name }))} selected={listOf('homes')} onChange={(homes) => set({ homes })} />
+        <Picker label="Channel" any="Every channel" multiple choices={(options?.channels ?? []).map((c) => ({ value: c.key, label: c.name }))} selected={listOf('channels')} onChange={(channels) => set({ channels })} />
+        <Picker label="Needs attention" multiple choices={ATTENTION.map((a) => ({ ...a, count: list?.attention[a.value] }))} selected={listOf('attention')} onChange={(attention) => set({ attention })} />
+        <label className="flex items-center gap-2">
+          <span className="text-[var(--cc-mute)]">Staying from</span>
+          <input type="date" value={get('from')} max={get('to') || undefined} onChange={(e) => set({ from: e.target.value })} className="h-10 rounded-full border border-[var(--cc-line)] bg-[var(--cc-card)] px-4 dark:[color-scheme:dark]" />
+        </label>
+        <label className="flex items-center gap-2">
+          <span className="text-[var(--cc-mute)]">to</span>
+          <input type="date" value={get('to')} min={get('from') || undefined} onChange={(e) => set({ to: e.target.value })} className="h-10 rounded-full border border-[var(--cc-line)] bg-[var(--cc-card)] px-4 dark:[color-scheme:dark]" />
+        </label>
+        {filtered ? (
+          <button type="button" onClick={() => router.replace('/reservations', { scroll: false })} className="h-10 px-2 font-semibold underline underline-offset-4">
+            Clear
+          </button>
+        ) : null}
+      </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center min-h-[320px]">
-          <div className="text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto mb-4" />
-            <p className="text-gray-600">Loading reservations…</p>
-          </div>
+      <div aria-live="polite" className="my-5 flex min-h-12 flex-wrap gap-x-10 gap-y-3">
+        {figures.map(([value, label]) => (
+          <p key={label}>
+            <strong className="text-2xl text-[var(--cc-num)]">{value}</strong> <span className="text-[var(--cc-mute)]">{label}</span>
+          </p>
+        ))}
+      </div>
+
+      {error ? (
+        <div role="alert" className="mb-4 rounded-2xl bg-[var(--cc-rose)] px-5 py-4">
+          <p>{error}</p>
+          <button type="button" onClick={() => void load()} className={cn(quietButton, 'mt-3')}>Try again</button>
         </div>
-      ) : rows.length === 0 ? (
-        <Card className="border-gray-200">
-          <CardContent className="p-16 text-center">
-            <div className="p-4 bg-gradient-to-br from-amber-100 to-orange-100 rounded-2xl inline-flex mb-6">
-              <CalendarDays className="h-12 w-12 text-amber-700" />
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-foreground mb-2">No reservations</h3>
-            <p className="text-gray-600 dark:text-neutral-400 max-w-md mx-auto">
-              {search || checkInFrom || checkInTo
-                ? 'Try adjusting search or date filters.'
-                : 'Synced reservations from your connected PMS will appear here.'}
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <Card className="border-gray-200 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-gray-200 dark:border-border bg-gray-50/80 dark:bg-card">
-                    <th className="text-left p-3 font-semibold text-gray-700 dark:text-neutral-300">Guest</th>
-                    <th className="text-left p-3 font-semibold text-gray-700 dark:text-neutral-300">
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 hover:text-blue-700 dark:hover:text-blue-400"
-                        onClick={() => toggleSort('propertyName')}
-                      >
-                        Property
-                        {sortBy === 'propertyName' && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {order === 'asc' ? '↑' : '↓'}
-                          </Badge>
-                        )}
-                      </button>
-                    </th>
-                    <th className="text-left p-3 font-semibold text-gray-700 min-w-[12rem]">
-                      Guests
-                    </th>
-                    <th className="text-left p-3 font-semibold text-gray-700 dark:text-neutral-300">
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 hover:text-blue-700 dark:hover:text-blue-400"
-                        onClick={() => toggleSort('arrivalDate')}
-                      >
-                        Check-in
-                        {sortBy === 'arrivalDate' && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {order === 'asc' ? '↑' : '↓'}
-                          </Badge>
-                        )}
-                      </button>
-                    </th>
-                    <th className="text-left p-3 font-semibold text-gray-700 dark:text-neutral-300">
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 hover:text-blue-700 dark:hover:text-blue-400"
-                        onClick={() => toggleSort('departureDate')}
-                      >
-                        Check-out
-                        {sortBy === 'departureDate' && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {order === 'asc' ? '↑' : '↓'}
-                          </Badge>
-                        )}
-                      </button>
-                    </th>
-                    <th className="text-right p-3 font-semibold text-gray-700 dark:text-neutral-300 whitespace-nowrap">
-                      Nights
-                    </th>
-                    <th className="text-left p-3 font-semibold text-gray-700 dark:text-neutral-300">Mood</th>
-                    <th className="text-left p-3 font-semibold text-gray-700 dark:text-neutral-300">
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 hover:text-blue-700 dark:hover:text-blue-400"
-                        onClick={() => toggleSort('platform')}
-                      >
-                        Platform
-                        {sortBy === 'platform' && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {order === 'asc' ? '↑' : '↓'}
-                          </Badge>
-                        )}
-                      </button>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr
-                      key={r.id}
-                      className="border-b border-gray-100 dark:border-border/60 hover:bg-gray-50/60 dark:hover:bg-muted/40 transition-colors"
-                    >
-                      <td className="p-3 font-medium text-gray-900 dark:text-foreground">{r.guestName}</td>
-                      <td className="p-3 text-gray-700 dark:text-neutral-300">{r.propertyName ?? '—'}</td>
-                      <td className="p-3 text-left text-gray-700 dark:text-neutral-300 text-xs leading-snug max-w-[16rem]">
-                        {r.guestsSummary}
-                      </td>
-                      <td className="p-3 text-gray-700 dark:text-neutral-300 whitespace-nowrap">
-                        {reservationsApi.formatDate(r.checkIn)}
-                      </td>
-                      <td className="p-3 text-gray-700 dark:text-neutral-300 whitespace-nowrap">
-                        {reservationsApi.formatDate(r.checkOut)}
-                      </td>
-                      <td className="p-3 text-right tabular-nums text-gray-700 dark:text-neutral-300">
-                        {r.nights != null ? r.nights : '—'}
-                      </td>
-                      <td className="p-3 text-gray-700 dark:text-neutral-300 capitalize">
-                        {r.mood?.trim() ? r.mood : '—'}
-                      </td>
-                      <td className="p-3">
-                        <Badge variant="outline" className="font-normal capitalize">
-                          {r.platform}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+      ) : null}
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6">
-            <p className="text-sm text-gray-600 dark:text-neutral-400">
-              Showing {rows.length} of {total} reservation{total === 1 ? '' : 's'}
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Previous
-              </Button>
-              <span className="text-sm text-gray-600 tabular-nums">
-                Page {page} of {Math.max(1, totalPages)}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-
-        </>
-      )}
+      {!list && !error ? <Empty>Loading reservations…</Empty> : null}
+      {list && !list.data.length ? (
+        <div className="rounded-2xl bg-[var(--cc-card)] px-6 pt-2 pb-6">
+          <Empty>{filtered ? 'No reservations match these filters.' : 'No current or coming reservations.'}</Empty>
+        </div>
+      ) : null}
+      {list?.data.length ? (
+        <div className="overflow-x-auto rounded-2xl border border-[var(--cc-line)] bg-[var(--cc-card)]">
+          <table className="w-full min-w-[60rem] text-left">
+            <thead>
+              <tr className="text-sm text-[var(--cc-mute)]">
+                {COLUMNS.map((c) => (
+                  <th key={c.label} scope="col" aria-sort={c.key === sort ? (order === 'asc' ? 'ascending' : 'descending') : undefined} className={cn('px-4 py-3 font-semibold first:pl-5 last:pr-5', c.className)}>
+                    {c.key ? (
+                      <button
+                        type="button"
+                        onClick={() => set({ sort: c.key ?? '', order: c.key === sort && order === 'asc' ? 'desc' : 'asc' })}
+                        className="inline-flex items-center gap-1 hover:text-[var(--cc-ink)]"
+                      >
+                        {c.label}
+                        {c.key === sort ? order === 'asc' ? <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                      </button>
+                    ) : (
+                      c.label
+                    )}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.map((r) => (
+                <tr key={r.id} data-stay={r.id} onClick={() => setOpen(r)} className="cursor-pointer border-t border-[var(--cc-line)] hover:bg-[var(--cc-sky)]">
+                  <td className="py-3 pr-4 pl-5">
+                    <span className="flex items-center gap-3">
+                      <Face name={r.guestName} />
+                      <span className="min-w-0">
+                        <button type="button" className="block max-w-48 truncate text-left font-semibold hover:underline">{r.guestName}</button>
+                        <span className="flex items-center gap-2 text-sm text-[var(--cc-mute)]">
+                          <ChannelMark channel={r.channel} />
+                          {r.channel}
+                        </span>
+                      </span>
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 font-semibold whitespace-nowrap">{r.homeName}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    {stayText(r)}
+                    <span className="block text-sm text-[var(--cc-mute)]">
+                      {{ in_house: 'In the home now', upcoming: 'Coming up', past: 'Over', cancelled: 'Cancelled' }[r.state]}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">{r.nights}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{party(r)}</td>
+                  <td className="px-4 py-3"><AttentionTags row={r} /></td>
+                  <td className="py-3 pr-5 pl-4 text-right tabular-nums">{r.total ? money(Math.round(r.total), r.currency) : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {list && list.data.length < list.total ? (
+        <div className="pt-5 text-center">
+          <button type="button" onClick={() => setCount({ text, size: size + PAGE })} className={quietButton}>Show more</button>
+          <p className="mt-2 text-sm text-[var(--cc-mute)]">{list.data.length} of {list.total}</p>
+        </div>
+      ) : null}
+      {open ? <StayDrawer row={open} onClose={() => setOpen(null)} /> : null}
     </div>
+  );
+}
+
+export default function ReservationsPage() {
+  return (
+    <Suspense>
+      <Reservations />
+    </Suspense>
   );
 }
